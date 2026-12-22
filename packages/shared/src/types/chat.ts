@@ -1,15 +1,10 @@
-export type ChatMessageStatus = 'VISIBLE' | 'FLAGGED' | 'REMOVED';
+export type ModerationStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
 export interface ChatMessage {
   id: string;
-  matchId: string;
   userId: string;
-  username: string;
-  displayName: string;
-  avatarUrl: string | null;
-  content: string;
-  status: ChatMessageStatus;
-  replyToMessageId: string | null;
+  matchId: string;
+  text: string;
+  moderationStatus: ModerationStatus;
   createdAt: string;
-  editedAt: string | null;
 }

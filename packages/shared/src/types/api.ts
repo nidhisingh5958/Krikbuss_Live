@@ -18,13 +18,33 @@ export interface InternalHealthReport {
   };
 }
 
+export type ApiErrorCode =
+  | 'VALIDATION_ERROR'
+  | 'INVALID_JSON'
+  | 'EMAIL_ALREADY_EXISTS'
+  | 'INVALID_CREDENTIALS'
+  | 'UNAUTHORIZED'
+  | 'FORBIDDEN'
+  | 'USER_NOT_FOUND'
+  | 'ACCOUNT_DISABLED'
+  | 'NOT_FOUND'
+  | 'RATE_LIMITED'
+  | 'INTERNAL_SERVER_ERROR';
+
+export interface ApiErrorDetail {
+  path: string;
+  message: string;
+}
+
+export interface ApiError {
+  code: ApiErrorCode | string;
+  message: string;
+  details?: unknown;
+  requestId?: string;
+}
+
 export interface ApiErrorResponse {
-  error: {
-    code: string;
-    message: string;
-    details?: unknown;
-    requestId?: string;
-  };
+  error: ApiError;
 }
 
 export interface ApiSuccessResponse<TData> {

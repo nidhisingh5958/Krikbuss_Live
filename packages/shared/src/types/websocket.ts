@@ -1,6 +1,6 @@
 import type { ChatMessage } from './chat.js';
 import type { Ball, Innings, MatchStatus } from './match.js';
-import type { PredictionStatus } from './prediction.js';
+import type { PredictionBucket } from './prediction.js';
 
 /**
  * Envelope shared by every real-time event sent over WebSocket.
@@ -28,14 +28,14 @@ export interface MatchStatusChangedPayload {
   matchId: string;
   previousStatus: MatchStatus;
   status: MatchStatus;
-  resultSummary: string | null;
+  endedAt: string | null;
 }
 
 export interface BallRecordedPayload {
   ball: Ball;
   innings: Pick<
     Innings,
-    'id' | 'inningsNumber' | 'runs' | 'wickets' | 'oversDisplay' | 'runRate' | 'requiredRunRate'
+    'id' | 'inningsNumber' | 'totalRuns' | 'totalWickets' | 'legalBalls' | 'extras'
   >;
 }
 
@@ -46,17 +46,17 @@ export interface ChatMessageCreatedPayload {
 export interface PredictionResolvedPayload {
   predictionId: string;
   matchId: string;
-  status: PredictionStatus;
-  awardedPoints: number | null;
+  actualBucket: PredictionBucket;
+  points: number;
 }
 
 export interface AiCommentaryGeneratedPayload {
   matchId: string;
-  ballSequence: number;
-  headline: string;
-  narrative: string;
+  ballId: string;
+  ballSeq: number;
+  text: string;
   provider: string;
-  model: string;
+  generatedAt: string;
   isAdvisoryOnly: true;
 }
 

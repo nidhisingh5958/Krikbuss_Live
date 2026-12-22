@@ -1,43 +1,44 @@
-export type MatchStatus =
-  'SCHEDULED' | 'TOSS' | 'LIVE' | 'INNINGS_BREAK' | 'COMPLETED' | 'ABANDONED' | 'POSTPONED';
+export type MatchStatus = 'UPCOMING' | 'LIVE' | 'COMPLETED' | 'ABANDONED';
 
-export type MatchFormat = 'T20' | 'ODI' | 'TEST' | 'T10';
+export type MatchType = 'T20' | 'ODI' | 'TEST';
+
+export type PlayerRole = 'BATTER' | 'BOWLER' | 'ALL_ROUNDER' | 'WICKET_KEEPER';
 
 export interface TeamSummary {
   id: string;
   name: string;
   shortName: string;
-  countryCode: string | null;
-  primaryColor: string | null;
+  country: string;
   logoUrl: string | null;
 }
 
-export interface Match {
+export interface Player {
   id: string;
-  slug: string;
-  title: string;
-  seriesName: string;
-  format: MatchFormat;
-  status: MatchStatus;
-  venue: string;
-  city: string;
-  scheduledStartAt: string;
-  startedAt: string | null;
-  completedAt: string | null;
-  totalOvers: number;
-  homeTeam: TeamSummary;
-  awayTeam: TeamSummary;
-  tossWinnerTeamId: string | null;
-  tossDecision: 'BAT' | 'BOWL' | null;
-  winnerTeamId: string | null;
-  resultSummary: string | null;
-  currentInningsNumber: number | null;
-  lastSequence: number;
+  name: string;
+  teamId: string;
+  role: PlayerRole;
+  battingStyle: string | null;
+  bowlingStyle: string | null;
   createdAt: string;
   updatedAt: string;
 }
 
-export type InningsStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED' | 'DECLARED';
+export interface Match {
+  id: string;
+  title: string;
+  teamAId: string;
+  teamBId: string;
+  venue: string;
+  matchType: MatchType;
+  status: MatchStatus;
+  currentInnings: number;
+  startedAt: string | null;
+  endedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type InningsStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED';
 
 export interface Innings {
   id: string;
@@ -45,23 +46,18 @@ export interface Innings {
   inningsNumber: number;
   battingTeamId: string;
   bowlingTeamId: string;
-  status: InningsStatus;
-  runs: number;
-  wickets: number;
+  totalRuns: number;
+  totalWickets: number;
   legalBalls: number;
-  oversDisplay: string;
   extras: number;
-  targetRuns: number | null;
-  runRate: number;
-  requiredRunRate: number | null;
+  status: InningsStatus;
   createdAt: string;
   updatedAt: string;
 }
 
-export type BallExtraType = 'NONE' | 'WIDE' | 'NO_BALL' | 'BYE' | 'LEG_BYE' | 'PENALTY';
+export type BallExtraType = 'NONE' | 'WIDE' | 'NO_BALL' | 'BYE' | 'LEG_BYE';
 
 export type WicketType =
-  | 'NONE'
   | 'BOWLED'
   | 'CAUGHT'
   | 'LBW'
@@ -75,22 +71,26 @@ export interface Ball {
   id: string;
   matchId: string;
   inningsId: string;
-  sequence: number;
+  seq: number;
   overNumber: number;
-  ballInOver: number;
-  isLegalDelivery: boolean;
+  ballNumber: number;
   batterId: string;
-  nonStrikerId: string;
   bowlerId: string;
-  runsOffBat: number;
-  extraRuns: number;
-  totalRuns: number;
+  runs: number;
+  extras: number;
   extraType: BallExtraType;
-  isBoundaryFour: boolean;
-  isBoundarySix: boolean;
+  isLegal: boolean;
   isWicket: boolean;
-  wicketType: WicketType;
-  dismissedBatterId: string | null;
-  commentaryText: string | null;
-  occurredAt: string;
+  wicketType: WicketType | null;
+  commentary: string | null;
+  createdAt: string;
+}
+
+export interface Commentary {
+  id: string;
+  ballId: string;
+  text: string;
+  provider: string;
+  generatedAt: string;
+  createdAt: string;
 }

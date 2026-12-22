@@ -1,17 +1,32 @@
-export type { PublicUser, User, UserRole } from './types/user.js';
+export type {
+  AuthRequest,
+  AuthResponse,
+  AuthUser,
+  CurrentUserResponse,
+  JwtPayload,
+  LoginRequest,
+  PublicUser,
+  SignupRequest,
+  User,
+  UserProfileUpdate,
+  UserRole,
+} from './types/user.js';
 export type {
   Ball,
   BallExtraType,
+  Commentary,
   Innings,
   InningsStatus,
   Match,
-  MatchFormat,
   MatchStatus,
+  MatchType,
+  Player,
+  PlayerRole,
   TeamSummary,
   WicketType,
 } from './types/match.js';
-export type { Prediction, PredictionBucket, PredictionStatus } from './types/prediction.js';
-export type { ChatMessage, ChatMessageStatus } from './types/chat.js';
+export type { Prediction, PredictionBucket } from './types/prediction.js';
+export type { ChatMessage, ModerationStatus } from './types/chat.js';
 export type {
   AiCommentaryGeneratedPayload,
   BallRecordedPayload,
@@ -28,6 +43,9 @@ export type {
   WsClientMessage,
 } from './types/websocket.js';
 export type {
+  ApiError,
+  ApiErrorCode,
+  ApiErrorDetail,
   ApiErrorResponse,
   ApiSuccessResponse,
   DependencyHealth,
@@ -36,13 +54,22 @@ export type {
 } from './types/api.js';
 
 export {
+  avatarUrlSchema,
   ballExtraTypeSchema,
   chatMessageContentSchema,
+  emailSchema,
   healthResponseSchema,
-  matchFormatSchema,
+  inningsStatusSchema,
+  loginSchema,
   matchStatusSchema,
+  matchTypeSchema,
+  moderationStatusSchema,
+  nameSchema,
+  passwordSchema,
+  playerRoleSchema,
   predictionBucketSchema,
-  predictionStatusSchema,
+  signupSchema,
+  userProfileUpdateSchema,
   userRoleSchema,
   wicketTypeSchema,
 } from './schemas/common.js';

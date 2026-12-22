@@ -1,23 +1,18 @@
 import { z } from 'zod';
 
-export const userRoleSchema = z.enum(['FAN', 'MODERATOR', 'SCORER', 'ADMIN']);
+export const userRoleSchema = z.enum(['FAN', 'ADMIN']);
 
-export const matchStatusSchema = z.enum([
-  'SCHEDULED',
-  'TOSS',
-  'LIVE',
-  'INNINGS_BREAK',
-  'COMPLETED',
-  'ABANDONED',
-  'POSTPONED',
-]);
+export const playerRoleSchema = z.enum(['BATTER', 'BOWLER', 'ALL_ROUNDER', 'WICKET_KEEPER']);
 
-export const matchFormatSchema = z.enum(['T20', 'ODI', 'TEST', 'T10']);
+export const matchTypeSchema = z.enum(['T20', 'ODI', 'TEST']);
 
-export const ballExtraTypeSchema = z.enum(['NONE', 'WIDE', 'NO_BALL', 'BYE', 'LEG_BYE', 'PENALTY']);
+export const matchStatusSchema = z.enum(['UPCOMING', 'LIVE', 'COMPLETED', 'ABANDONED']);
+
+export const inningsStatusSchema = z.enum(['NOT_STARTED', 'IN_PROGRESS', 'COMPLETED']);
+
+export const ballExtraTypeSchema = z.enum(['NONE', 'WIDE', 'NO_BALL', 'BYE', 'LEG_BYE']);
 
 export const wicketTypeSchema = z.enum([
-  'NONE',
   'BOWLED',
   'CAUGHT',
   'LBW',
@@ -28,29 +23,68 @@ export const wicketTypeSchema = z.enum([
   'OBSTRUCTING_FIELD',
 ]);
 
-export const predictionBucketSchema = z.enum([
-  'DOT',
-  'SINGLE',
-  'TWO_OR_THREE',
-  'FOUR',
-  'SIX',
-  'WICKET',
-  'EXTRA',
-  'OVER_RUNS_UNDER',
-  'OVER_RUNS_PAR',
-  'OVER_RUNS_OVER',
-  'MATCH_HOME_WIN',
-  'MATCH_AWAY_WIN',
-  'MATCH_DRAW_OR_TIE',
-]);
+export const predictionBucketSchema = z.enum(['ZERO_TO_FIVE', 'SIX_TO_TEN', 'ELEVEN_PLUS']);
 
-export const predictionStatusSchema = z.enum([
-  'OPEN',
-  'LOCKED',
-  'SETTLED_WON',
-  'SETTLED_LOST',
-  'VOID',
-]);
+export const moderationStatusSchema = z.enum(['PENDING', 'APPROVED', 'REJECTED']);
+
+export const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(1, 'Email is required')
+  .max(254, 'Email must be 254 characters or fewer')
+  .email('Please provide a valid email address');
+
+export const passwordSchema = z
+  .string()
+  .min(8, 'Password must be at least 8 characters')
+  .max(128, 'Password must be 128 characters or fewer')
+  .regex(/[A-Za-z]/, 'Password must contain at least one letter')
+  .regex(/\d/, 'Password must contain at least one number');
+
+export const nameSchema = z
+  .string()
+  .trim()
+  .min(2, 'Name must be at least 2 characters')
+  .max(100, 'Name must be 100 characters or fewer');
+
+export const avatarUrlSchema = z
+  .string()
+  .trim()
+  .max(500, 'Avatar URL must be 500 characters or fewer')
+  .url('Avatar URL must be a valid URL')
+  .refine(
+    (value) => value.startsWith('https://') || value.startsWith('http://'),
+    'Avatar URL must use http or https',
+  );
+
+export const signupSchema = z
+  .object({
+    name: nameSchema,
+    email: emailSchema,
+    password: passwordSchema,
+  })
+  .strict();
+
+export const loginSchema = z
+  .object({
+    email: emailSchema,
+    password: z
+      .string()
+      .min(1, 'Password is required')
+      .max(128, 'Password must be 128 characters or fewer'),
+  })
+  .strict();
+
+export const userProfileUpdateSchema = z
+  .object({
+    name: nameSchema.optional(),
+    avatarUrl: avatarUrlSchema.nullable().optional(),
+  })
+  .strict()
+  .refine((data) => data.name !== undefined || data.avatarUrl !== undefined, {
+    message: 'At least one profile field (name or avatarUrl) must be provided',
+  });
 
 export const chatMessageContentSchema = z
   .string()

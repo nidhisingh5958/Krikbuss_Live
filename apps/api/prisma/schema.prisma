@@ -7,27 +7,277 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// Foundational schema for Part 1.
-// Domain models (Team, Player, Match, Innings, Ball, Prediction, ChatMessage,
-// AiCommentary, etc.) will be introduced in subsequent implementation phases.
+// -----------------------------------------------------------------------------
+// Enums
+// -----------------------------------------------------------------------------
 
 enum UserRole {
   FAN
-  MODERATOR
-  SCORER
   ADMIN
 }
 
-model User {
-  id          String   @id @default(cuid())
-  email       String   @unique
-  username    String   @unique
-  displayName String
-  role        UserRole @default(FAN)
-  avatarUrl   String?
-  points      Int      @default(0)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+enum PlayerRole {
+  BATTER
+  BOWLER
+  ALL_ROUNDER
+  WICKET_KEEPER
+}
 
+enum MatchType {
+  T20
+  ODI
+  TEST
+}
+
+enum MatchStatus {
+  UPCOMING
+  LIVE
+  COMPLETED
+  ABANDONED
+}
+
+enum InningsStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum ExtraType {
+  NONE
+  WIDE
+  NO_BALL
+  BYE
+  LEG_BYE
+}
+
+enum WicketType {
+  BOWLED
+  CAUGHT
+  LBW
+  RUN_OUT
+  STUMPED
+  HIT_WICKET
+  RETIRED_HURT
+  OBSTRUCTING_FIELD
+}
+
+enum PredictionBucket {
+  ZERO_TO_FIVE
+  SIX_TO_TEN
+  ELEVEN_PLUS
+}
+
+enum ModerationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// -----------------------------------------------------------------------------
+// Users & Identity
+// -----------------------------------------------------------------------------
+
+model User {
+  id            String    @id @default(uuid()) @db.Uuid
+  name          String    @db.VarChar(100)
+  email         String    @unique @db.VarChar(254)
+  passwordHash  String    @map("password_hash")
+  role          UserRole  @default(FAN)
+  avatarUrl     String?   @map("avatar_url") @db.VarChar(500)
+  isActive      Boolean   @default(true) @map("is_active")
+  emailVerified Boolean   @default(false) @map("email_verified")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  lastLoginAt   DateTime? @map("last_login_at")
+
+  predictions  Prediction[]
+  chatMessages ChatMessage[]
+
+  @@index([role])
+  @@index([isActive])
   @@map("users")
+}
+
+// -----------------------------------------------------------------------------
+// Cricket Domain
+// -----------------------------------------------------------------------------
+
+model Team {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @db.VarChar(120)
+  shortName String   @unique @map("short_name") @db.VarChar(16)
+  country   String   @db.VarChar(80)
+  logoUrl   String?  @map("logo_url") @db.VarChar(500)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  players        Player[]
+  matchesAsTeamA Match[]   @relation("MatchTeamA")
+  matchesAsTeamB Match[]   @relation("MatchTeamB")
+  inningsBatting Innings[] @relation("InningsBattingTeam")
+  inningsBowling Innings[] @relation("InningsBowlingTeam")
+
+  @@map("teams")
+}
+
+model Player {
+  id           String     @id @default(uuid()) @db.Uuid
+  name         String     @db.VarChar(120)
+  teamId       String     @map("team_id") @db.Uuid
+  role         PlayerRole
+  battingStyle String?    @map("batting_style") @db.VarChar(60)
+  bowlingStyle String?    @map("bowling_style") @db.VarChar(60)
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  team           Team   @relation(fields: [teamId], references: [id], onDelete: Restrict)
+  ballsAsBatter  Ball[] @relation("BallBatter")
+  ballsAsBowler  Ball[] @relation("BallBowler")
+
+  @@unique([teamId, name])
+  @@index([teamId])
+  @@index([role])
+  @@map("players")
+}
+
+model Match {
+  // Uses string identifier directly (NOT auto-generated UUID) so the demo match can use id = "demo".
+  id             String      @id @db.VarChar(64)
+  title          String      @db.VarChar(200)
+  teamAId        String      @map("team_a_id") @db.Uuid
+  teamBId        String      @map("team_b_id") @db.Uuid
+  venue          String      @db.VarChar(200)
+  matchType      MatchType   @map("match_type")
+  status         MatchStatus @default(UPCOMING)
+  currentInnings Int         @default(1) @map("current_innings")
+  startedAt      DateTime?   @map("started_at")
+  endedAt        DateTime?   @map("ended_at")
+  createdAt      DateTime    @default(now()) @map("created_at")
+  updatedAt      DateTime    @updatedAt @map("updated_at")
+
+  teamA        Team          @relation("MatchTeamA", fields: [teamAId], references: [id], onDelete: Restrict)
+  teamB        Team          @relation("MatchTeamB", fields: [teamBId], references: [id], onDelete: Restrict)
+  innings      Innings[]
+  balls        Ball[]
+  predictions  Prediction[]
+  chatMessages ChatMessage[]
+
+  @@index([status])
+  @@index([matchType])
+  @@index([teamAId])
+  @@index([teamBId])
+  @@map("matches")
+}
+
+model Innings {
+  id            String        @id @default(uuid()) @db.Uuid
+  matchId       String        @map("match_id") @db.VarChar(64)
+  inningsNumber Int           @map("innings_number")
+  battingTeamId String        @map("batting_team_id") @db.Uuid
+  bowlingTeamId String        @map("bowling_team_id") @db.Uuid
+  totalRuns     Int           @default(0) @map("total_runs")
+  totalWickets  Int           @default(0) @map("total_wickets")
+  legalBalls    Int           @default(0) @map("legal_balls")
+  extras        Int           @default(0)
+  status        InningsStatus @default(NOT_STARTED)
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  match       Match  @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  battingTeam Team   @relation("InningsBattingTeam", fields: [battingTeamId], references: [id], onDelete: Restrict)
+  bowlingTeam Team   @relation("InningsBowlingTeam", fields: [bowlingTeamId], references: [id], onDelete: Restrict)
+  balls       Ball[]
+
+  @@unique([matchId, inningsNumber])
+  @@index([matchId])
+  @@map("innings")
+}
+
+model Ball {
+  id         String      @id @default(uuid()) @db.Uuid
+  matchId    String      @map("match_id") @db.VarChar(64)
+  inningsId  String      @map("innings_id") @db.Uuid
+  seq        Int
+  overNumber Int         @map("over_number")
+  ballNumber Int         @map("ball_number")
+  batterId   String      @map("batter_id") @db.Uuid
+  bowlerId   String      @map("bowler_id") @db.Uuid
+  runs       Int         @default(0)
+  extras     Int         @default(0)
+  extraType  ExtraType   @default(NONE) @map("extra_type")
+  isLegal    Boolean     @default(true) @map("is_legal")
+  isWicket   Boolean     @default(false) @map("is_wicket")
+  wicketType WicketType? @map("wicket_type")
+  commentary String?
+  createdAt  DateTime    @default(now()) @map("created_at")
+
+  match        Match       @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  innings      Innings     @relation(fields: [inningsId], references: [id], onDelete: Cascade)
+  batter       Player      @relation("BallBatter", fields: [batterId], references: [id], onDelete: Restrict)
+  bowler       Player      @relation("BallBowler", fields: [bowlerId], references: [id], onDelete: Restrict)
+  aiCommentary Commentary?
+
+  @@unique([matchId, seq])
+  @@index([matchId, seq])
+  @@index([inningsId, seq])
+  @@index([batterId])
+  @@index([bowlerId])
+  @@map("balls")
+}
+
+// -----------------------------------------------------------------------------
+// Engagement & AI Commentary
+// -----------------------------------------------------------------------------
+
+model Prediction {
+  id            String            @id @default(uuid()) @db.Uuid
+  userId        String            @map("user_id") @db.Uuid
+  matchId       String            @map("match_id") @db.VarChar(64)
+  inningsNumber Int               @map("innings_number")
+  overNumber    Int               @map("over_number")
+  bucket        PredictionBucket
+  points        Int               @default(0)
+  actualBucket  PredictionBucket? @map("actual_bucket")
+  isScored      Boolean           @default(false) @map("is_scored")
+  createdAt     DateTime          @default(now()) @map("created_at")
+  updatedAt     DateTime          @updatedAt @map("updated_at")
+
+  // Restrict user/match deletion so historical prediction and leaderboard data is preserved.
+  user  User  @relation(fields: [userId], references: [id], onDelete: Restrict)
+  match Match @relation(fields: [matchId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, matchId, inningsNumber, overNumber])
+  @@index([matchId, inningsNumber, overNumber])
+  @@index([userId, isScored])
+  @@map("predictions")
+}
+
+model ChatMessage {
+  id               String           @id @default(uuid()) @db.Uuid
+  userId           String           @map("user_id") @db.Uuid
+  matchId          String           @map("match_id") @db.VarChar(64)
+  text             String           @db.VarChar(500)
+  moderationStatus ModerationStatus @default(PENDING) @map("moderation_status")
+  createdAt        DateTime         @default(now()) @map("created_at")
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Restrict)
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@index([matchId, createdAt])
+  @@index([userId])
+  @@index([moderationStatus])
+  @@map("chat_messages")
+}
+
+model Commentary {
+  id          String   @id @default(uuid()) @db.Uuid
+  ballId      String   @unique @map("ball_id") @db.Uuid
+  text        String
+  provider    String   @db.VarChar(60)
+  generatedAt DateTime @map("generated_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  ball Ball @relation(fields: [ballId], references: [id], onDelete: Cascade)
+
+  @@map("commentaries")
 }
