@@ -1,0 +1,33 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Foundational schema for Part 1.
+// Domain models (Team, Player, Match, Innings, Ball, Prediction, ChatMessage,
+// AiCommentary, etc.) will be introduced in subsequent implementation phases.
+
+enum UserRole {
+  FAN
+  MODERATOR
+  SCORER
+  ADMIN
+}
+
+model User {
+  id          String   @id @default(cuid())
+  email       String   @unique
+  username    String   @unique
+  displayName String
+  role        UserRole @default(FAN)
+  avatarUrl   String?
+  points      Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("users")
+}

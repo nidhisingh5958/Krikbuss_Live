@@ -1,0 +1,85 @@
+import http from 'node:http';
+import { createApp } from './app.js';
+import { env } from './config/env.js';
+import { logger } from './config/logger.js';
+import { connectDatabase, disconnectDatabase } from './infrastructure/prisma.js';
+import { connectRedis, disconnectRedis } from './infrastructure/redis.js';
+
+const startServer = async (): Promise<void> => {
+  const app = createApp();
+  const server = http.createServer(app);
+
+  // Connect infrastructure dependencies before accepting traffic.
+  // Log warnings in development if a dependency is temporarily offline so health returns 503.
+  try {
+    await connectDatabase();
+  } catch (error) {
+    logger.error(
+      { err: error instanceof Error ? error.message : error },
+      'Failed to connect to PostgreSQL during startup',
+    );
+    if (env.NODE_ENV === 'production') {
+      throw error;
+    }
+  }
+
+  try {
+    await connectRedis();
+  } catch (error) {
+    logger.error(
+      { err: error instanceof Error ? error.message : error },
+      'Failed to connect to Redis during startup',
+    );
+    if (env.NODE_ENV === 'production') {
+      throw error;
+    }
+  }
+
+  await new Promise<void>((resolve) => {
+    server.listen(env.PORT, () => {
+      logger.info({ port: env.PORT, env: env.NODE_ENV }, 'Krikbuzz Live API listening');
+      resolve();
+    });
+  });
+
+  let shuttingDown = false;
+
+  const shutdown = async (signal: string): Promise<void> => {
+    if (shuttingDown) {
+      return;
+    }
+    shuttingDown = true;
+
+    logger.info({ signal }, 'Graceful shutdown initiated');
+
+    const forceTimer = setTimeout(() => {
+      logger.error('Graceful shutdown timed out; forcing exit');
+      process.exit(1);
+    }, 10_000);
+    forceTimer.unref();
+
+    try {
+      await new Promise<void>((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()));
+      });
+      await Promise.allSettled([disconnectRedis(), disconnectDatabase()]);
+      logger.info('Graceful shutdown completed');
+      process.exit(0);
+    } catch (error) {
+      logger.error({ err: error }, 'Error during graceful shutdown');
+      process.exit(1);
+    }
+  };
+
+  process.on('SIGINT', () => {
+    void shutdown('SIGINT');
+  });
+  process.on('SIGTERM', () => {
+    void shutdown('SIGTERM');
+  });
+};
+
+startServer().catch((error: unknown) => {
+  logger.fatal({ err: error }, 'API failed to start');
+  process.exit(1);
+});

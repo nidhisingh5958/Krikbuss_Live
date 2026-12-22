@@ -1,0 +1,81 @@
+import { z } from 'zod';
+
+const optionalString = z
+  .string()
+  .optional()
+  .transform((value) => {
+    const trimmed = value?.trim();
+    return trimmed && trimmed.length > 0 ? trimmed : undefined;
+  });
+
+const optionalEmail = z
+  .string()
+  .optional()
+  .transform((value) => {
+    const trimmed = value?.trim();
+    return trimmed && trimmed.length > 0 ? trimmed : undefined;
+  })
+  .pipe(z.string().email().optional());
+
+export const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    LOG_LEVEL: z
+      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+      .default('info'),
+    DATABASE_URL: z
+      .string()
+      .min(1, 'DATABASE_URL is required')
+      .refine(
+        (value) => value.startsWith('postgres://') || value.startsWith('postgresql://'),
+        'DATABASE_URL must start with postgres:// or postgresql://',
+      ),
+    REDIS_URL: z
+      .string()
+      .min(1, 'REDIS_URL is required')
+      .refine(
+        (value) => value.startsWith('redis://') || value.startsWith('rediss://'),
+        'REDIS_URL must start with redis:// or rediss://',
+      ),
+    JWT_SECRET: z.string().min(16, 'JWT_SECRET must be at least 16 characters'),
+    JWT_EXPIRES_IN: z.string().min(1).default('7d'),
+    PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+    WEB_URL: z.string().url('WEB_URL must be a valid URL'),
+    GEMINI_API_KEY: optionalString,
+    GROQ_API_KEY: optionalString,
+    OPENROUTER_API_KEY: optionalString,
+    AI_PROVIDER: z
+      .string()
+      .optional()
+      .transform((value) => {
+        const normalized = value?.trim().toLowerCase();
+        return normalized && normalized.length > 0 ? normalized : 'gemini';
+      })
+      .pipe(z.enum(['gemini', 'groq', 'openrouter'])),
+    ADMIN_EMAIL: optionalEmail,
+    ADMIN_PASSWORD: optionalString,
+  })
+  .superRefine((values, ctx) => {
+    if (values.NODE_ENV === 'production' && values.JWT_SECRET.length < 32) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['JWT_SECRET'],
+        message: 'JWT_SECRET must be at least 32 characters in production',
+      });
+    }
+  });
+
+export type Env = z.infer<typeof envSchema>;
+
+export const parseEnv = (rawEnv: NodeJS.ProcessEnv): Env => {
+  const result = envSchema.safeParse(rawEnv);
+
+  if (!result.success) {
+    const formatted = result.error.issues
+      .map((issue) => `  - ${issue.path.join('.') || 'env'}: ${issue.message}`)
+      .join('\n');
+    throw new Error(`Invalid environment configuration:\n${formatted}`);
+  }
+
+  return result.data;
+};
