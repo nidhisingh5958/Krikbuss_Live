@@ -6,11 +6,26 @@ export const playerRoleSchema = z.enum(['BATTER', 'BOWLER', 'ALL_ROUNDER', 'WICK
 
 export const matchTypeSchema = z.enum(['T20', 'ODI', 'TEST']);
 
-export const matchStatusSchema = z.enum(['UPCOMING', 'LIVE', 'COMPLETED', 'ABANDONED']);
+export const matchStatusSchema = z.enum([
+  'UPCOMING',
+  'SCHEDULED',
+  'LIVE',
+  'INNINGS_BREAK',
+  'COMPLETED',
+  'ABANDONED',
+]);
+
+export const matchCycleStatusSchema = z.enum([
+  'SCHEDULED',
+  'LIVE',
+  'INNINGS_BREAK',
+  'COMPLETED',
+  'ABANDONED',
+]);
 
 export const inningsStatusSchema = z.enum(['NOT_STARTED', 'IN_PROGRESS', 'COMPLETED']);
 
-export const ballExtraTypeSchema = z.enum(['NONE', 'WIDE', 'NO_BALL', 'BYE', 'LEG_BYE']);
+export const ballExtraTypeSchema = z.enum(['NONE', 'WIDE', 'NO_BALL', 'BYE', 'LEG_BYE', 'PENALTY']);
 
 export const wicketTypeSchema = z.enum([
   'BOWLED',
@@ -20,8 +35,20 @@ export const wicketTypeSchema = z.enum([
   'STUMPED',
   'HIT_WICKET',
   'RETIRED_HURT',
+  'RETIRED_OUT',
   'OBSTRUCTING_FIELD',
 ]);
+
+export const ballsQuerySchema = z.object({
+  since: z.coerce.number().int().min(0).default(0),
+  limit: z.coerce.number().int().min(1).max(500).default(200),
+});
+
+export const simulateActionSchema = z
+  .object({
+    action: z.enum(['step', 'start', 'stop']),
+  })
+  .strict();
 
 export const predictionBucketSchema = z.enum(['ZERO_TO_FIVE', 'SIX_TO_TEN', 'ELEVEN_PLUS']);
 

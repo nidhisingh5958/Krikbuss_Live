@@ -31,7 +31,17 @@ enum MatchType {
 
 enum MatchStatus {
   UPCOMING
+  SCHEDULED
   LIVE
+  INNINGS_BREAK
+  COMPLETED
+  ABANDONED
+}
+
+enum MatchCycleStatus {
+  SCHEDULED
+  LIVE
+  INNINGS_BREAK
   COMPLETED
   ABANDONED
 }
@@ -48,6 +58,7 @@ enum ExtraType {
   NO_BALL
   BYE
   LEG_BYE
+  PENALTY
 }
 
 enum WicketType {
@@ -58,6 +69,7 @@ enum WicketType {
   STUMPED
   HIT_WICKET
   RETIRED_HURT
+  RETIRED_OUT
   OBSTRUCTING_FIELD
 }
 
@@ -121,18 +133,24 @@ model Team {
 }
 
 model Player {
-  id           String     @id @default(uuid()) @db.Uuid
-  name         String     @db.VarChar(120)
-  teamId       String     @map("team_id") @db.Uuid
-  role         PlayerRole
-  battingStyle String?    @map("batting_style") @db.VarChar(60)
-  bowlingStyle String?    @map("bowling_style") @db.VarChar(60)
-  createdAt    DateTime   @default(now()) @map("created_at")
-  updatedAt    DateTime   @updatedAt @map("updated_at")
+  id            String     @id @default(uuid()) @db.Uuid
+  name          String     @db.VarChar(120)
+  teamId        String     @map("team_id") @db.Uuid
+  role          PlayerRole
+  battingStyle  String?    @map("batting_style") @db.VarChar(60)
+  bowlingStyle  String?    @map("bowling_style") @db.VarChar(60)
+  battingRating Int        @default(70) @map("batting_rating")
+  bowlingRating Int        @default(70) @map("bowling_rating")
+  battingOrder  Int        @default(11) @map("batting_order")
+  createdAt     DateTime   @default(now()) @map("created_at")
+  updatedAt     DateTime   @updatedAt @map("updated_at")
 
   team           Team   @relation(fields: [teamId], references: [id], onDelete: Restrict)
   ballsAsBatter  Ball[] @relation("BallBatter")
+  ballsAsNonStriker Ball[] @relation("BallNonStriker")
   ballsAsBowler  Ball[] @relation("BallBowler")
+  ballsDismissed Ball[] @relation("BallDismissed")
+  ballsFielded   Ball[] @relation("BallFielder")
 
   @@unique([teamId, name])
   @@index([teamId])
@@ -142,25 +160,31 @@ model Player {
 
 model Match {
   // Uses string identifier directly (NOT auto-generated UUID) so the demo match can use id = "demo".
-  id             String      @id @db.VarChar(64)
-  title          String      @db.VarChar(200)
-  teamAId        String      @map("team_a_id") @db.Uuid
-  teamBId        String      @map("team_b_id") @db.Uuid
-  venue          String      @db.VarChar(200)
-  matchType      MatchType   @map("match_type")
-  status         MatchStatus @default(UPCOMING)
-  currentInnings Int         @default(1) @map("current_innings")
-  startedAt      DateTime?   @map("started_at")
-  endedAt        DateTime?   @map("ended_at")
-  createdAt      DateTime    @default(now()) @map("created_at")
-  updatedAt      DateTime    @updatedAt @map("updated_at")
+  id                String      @id @db.VarChar(64)
+  title             String      @db.VarChar(200)
+  teamAId           String      @map("team_a_id") @db.Uuid
+  teamBId           String      @map("team_b_id") @db.Uuid
+  venue             String      @db.VarChar(200)
+  matchType         MatchType   @map("match_type")
+  maxOvers          Int         @default(20) @map("max_overs")
+  status            MatchStatus @default(UPCOMING)
+  currentInnings    Int         @default(1) @map("current_innings")
+  activeCycleNumber Int         @default(1) @map("active_cycle_number")
+  lastBallSeq       Int         @default(0) @map("last_ball_seq")
+  resultSummary     String?     @map("result_summary") @db.VarChar(255)
+  startedAt         DateTime?   @map("started_at")
+  endedAt           DateTime?   @map("ended_at")
+  createdAt         DateTime    @default(now()) @map("created_at")
+  updatedAt         DateTime    @updatedAt @map("updated_at")
 
   teamA        Team          @relation("MatchTeamA", fields: [teamAId], references: [id], onDelete: Restrict)
   teamB        Team          @relation("MatchTeamB", fields: [teamBId], references: [id], onDelete: Restrict)
+  cycles       MatchCycle[]
   innings      Innings[]
   balls        Ball[]
   predictions  Prediction[]
   chatMessages ChatMessage[]
+  simulatorLock SimulatorLock?
 
   @@index([status])
   @@index([matchType])
@@ -169,60 +193,113 @@ model Match {
   @@map("matches")
 }
 
-model Innings {
-  id            String        @id @default(uuid()) @db.Uuid
-  matchId       String        @map("match_id") @db.VarChar(64)
-  inningsNumber Int           @map("innings_number")
-  battingTeamId String        @map("batting_team_id") @db.Uuid
-  bowlingTeamId String        @map("bowling_team_id") @db.Uuid
-  totalRuns     Int           @default(0) @map("total_runs")
-  totalWickets  Int           @default(0) @map("total_wickets")
-  legalBalls    Int           @default(0) @map("legal_balls")
-  extras        Int           @default(0)
-  status        InningsStatus @default(NOT_STARTED)
-  createdAt     DateTime      @default(now()) @map("created_at")
-  updatedAt     DateTime      @updatedAt @map("updated_at")
+model MatchCycle {
+  id             String           @id @default(uuid()) @db.Uuid
+  matchId        String           @map("match_id") @db.VarChar(64)
+  cycleNumber    Int              @map("cycle_number")
+  status         MatchCycleStatus @default(LIVE)
+  currentInnings Int              @default(1) @map("current_innings")
+  winnerTeamId   String?          @map("winner_team_id") @db.Uuid
+  resultSummary  String?          @map("result_summary") @db.VarChar(255)
+  startedAt      DateTime         @default(now()) @map("started_at")
+  endedAt        DateTime?        @map("ended_at")
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
 
-  match       Match  @relation(fields: [matchId], references: [id], onDelete: Cascade)
-  battingTeam Team   @relation("InningsBattingTeam", fields: [battingTeamId], references: [id], onDelete: Restrict)
-  bowlingTeam Team   @relation("InningsBowlingTeam", fields: [bowlingTeamId], references: [id], onDelete: Restrict)
+  match   Match     @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  innings Innings[]
+  balls   Ball[]
+
+  @@unique([matchId, cycleNumber])
+  @@index([matchId, status])
+  @@map("match_cycles")
+}
+
+model Innings {
+  id              String        @id @default(uuid()) @db.Uuid
+  matchId         String        @map("match_id") @db.VarChar(64)
+  cycleId         String?       @map("cycle_id") @db.Uuid
+  inningsNumber   Int           @map("innings_number")
+  battingTeamId   String        @map("batting_team_id") @db.Uuid
+  bowlingTeamId   String        @map("bowling_team_id") @db.Uuid
+  totalRuns       Int           @default(0) @map("total_runs")
+  totalWickets    Int           @default(0) @map("total_wickets")
+  legalBalls      Int           @default(0) @map("legal_balls")
+  extras          Int           @default(0)
+  strikerId       String?       @map("striker_id") @db.Uuid
+  nonStrikerId    String?       @map("non_striker_id") @db.Uuid
+  currentBowlerId String?       @map("current_bowler_id") @db.Uuid
+  lastBowlerId    String?       @map("last_bowler_id") @db.Uuid
+  status          InningsStatus @default(NOT_STARTED)
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  match       Match       @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  cycle       MatchCycle? @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  battingTeam Team        @relation("InningsBattingTeam", fields: [battingTeamId], references: [id], onDelete: Restrict)
+  bowlingTeam Team        @relation("InningsBowlingTeam", fields: [bowlingTeamId], references: [id], onDelete: Restrict)
   balls       Ball[]
 
-  @@unique([matchId, inningsNumber])
-  @@index([matchId])
+  @@unique([cycleId, inningsNumber])
+  @@index([matchId, inningsNumber])
+  @@index([cycleId])
   @@map("innings")
 }
 
 model Ball {
-  id         String      @id @default(uuid()) @db.Uuid
-  matchId    String      @map("match_id") @db.VarChar(64)
-  inningsId  String      @map("innings_id") @db.Uuid
-  seq        Int
-  overNumber Int         @map("over_number")
-  ballNumber Int         @map("ball_number")
-  batterId   String      @map("batter_id") @db.Uuid
-  bowlerId   String      @map("bowler_id") @db.Uuid
-  runs       Int         @default(0)
-  extras     Int         @default(0)
-  extraType  ExtraType   @default(NONE) @map("extra_type")
-  isLegal    Boolean     @default(true) @map("is_legal")
-  isWicket   Boolean     @default(false) @map("is_wicket")
-  wicketType WicketType? @map("wicket_type")
-  commentary String?
-  createdAt  DateTime    @default(now()) @map("created_at")
+  id                String      @id @default(uuid()) @db.Uuid
+  matchId           String      @map("match_id") @db.VarChar(64)
+  cycleId           String?     @map("cycle_id") @db.Uuid
+  inningsId         String      @map("innings_id") @db.Uuid
+  seq               Int
+  overNumber        Int         @map("over_number")
+  ballNumber        Int         @map("ball_number")
+  deliveryNumber    Int         @default(1) @map("delivery_number")
+  batterId          String      @map("batter_id") @db.Uuid
+  nonStrikerId      String?     @map("non_striker_id") @db.Uuid
+  bowlerId          String      @map("bowler_id") @db.Uuid
+  runs              Int         @default(0)
+  extras            Int         @default(0)
+  batRuns           Int         @default(0) @map("bat_runs")
+  extraRuns         Int         @default(0) @map("extra_runs")
+  totalRuns         Int         @default(0) @map("total_runs")
+  extraType         ExtraType   @default(NONE) @map("extra_type")
+  isLegal           Boolean     @default(true) @map("is_legal")
+  isWicket          Boolean     @default(false) @map("is_wicket")
+  wicketType        WicketType? @map("wicket_type")
+  dismissedPlayerId String?     @map("dismissed_player_id") @db.Uuid
+  fielderId         String?     @map("fielder_id") @db.Uuid
+  commentary        String?
+  createdAt         DateTime    @default(now()) @map("created_at")
 
-  match        Match       @relation(fields: [matchId], references: [id], onDelete: Cascade)
-  innings      Innings     @relation(fields: [inningsId], references: [id], onDelete: Cascade)
-  batter       Player      @relation("BallBatter", fields: [batterId], references: [id], onDelete: Restrict)
-  bowler       Player      @relation("BallBowler", fields: [bowlerId], references: [id], onDelete: Restrict)
-  aiCommentary Commentary?
+  match           Match       @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  cycle           MatchCycle? @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  innings         Innings     @relation(fields: [inningsId], references: [id], onDelete: Cascade)
+  batter          Player      @relation("BallBatter", fields: [batterId], references: [id], onDelete: Restrict)
+  nonStriker      Player?     @relation("BallNonStriker", fields: [nonStrikerId], references: [id], onDelete: Restrict)
+  bowler          Player      @relation("BallBowler", fields: [bowlerId], references: [id], onDelete: Restrict)
+  dismissedPlayer Player?     @relation("BallDismissed", fields: [dismissedPlayerId], references: [id], onDelete: Restrict)
+  fielder         Player?     @relation("BallFielder", fields: [fielderId], references: [id], onDelete: Restrict)
+  aiCommentary    Commentary?
 
   @@unique([matchId, seq])
   @@index([matchId, seq])
   @@index([inningsId, seq])
+  @@index([cycleId, seq])
   @@index([batterId])
   @@index([bowlerId])
   @@map("balls")
+}
+
+model SimulatorLock {
+  matchId        String   @id @map("match_id") @db.VarChar(64)
+  ownerId        String   @map("owner_id") @db.VarChar(128)
+  leaseExpiresAt DateTime @map("lease_expires_at")
+  heartbeatAt    DateTime @default(now()) @map("heartbeat_at")
+
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@map("simulator_locks")
 }
 
 // -----------------------------------------------------------------------------

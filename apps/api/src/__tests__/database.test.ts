@@ -28,11 +28,13 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
+  await prisma.simulatorLock.deleteMany();
   await prisma.commentary.deleteMany();
   await prisma.chatMessage.deleteMany();
   await prisma.prediction.deleteMany();
   await prisma.ball.deleteMany();
   await prisma.innings.deleteMany();
+  await prisma.matchCycle.deleteMany();
   await prisma.match.deleteMany();
   await prisma.player.deleteMany();
   await prisma.team.deleteMany();

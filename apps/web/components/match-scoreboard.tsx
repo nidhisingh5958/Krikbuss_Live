@@ -1,0 +1,508 @@
+'use client';
+
+import type { BallHistoryItem, InningsScorecard } from '@krikbuzz/shared';
+import { useQuery } from '@tanstack/react-query';
+import { motion } from 'framer-motion';
+import { AlertCircle, ArrowLeft, Loader2, Radio } from 'lucide-react';
+import Link from 'next/link';
+import { useState } from 'react';
+import { cn } from '@/lib/cn';
+import { fetchMatchDetail } from '@/services/matches';
+
+function deliveryChip(ball: BallHistoryItem): { label: string; className: string } {
+  if (ball.isWicket) {
+    return { label: 'W', className: 'border-red-500/60 bg-red-950/70 text-red-200' };
+  }
+  if (ball.extraType === 'WIDE') {
+    return {
+      label: ball.extraRuns > 1 ? `${ball.extraRuns}Wd` : 'Wd',
+      className: 'border-amber-500/40 bg-amber-950/50 text-amber-200',
+    };
+  }
+  if (ball.extraType === 'NO_BALL') {
+    return {
+      label: ball.batRuns > 0 ? `${ball.batRuns}Nb` : 'Nb',
+      className: 'border-amber-500/40 bg-amber-950/50 text-amber-200',
+    };
+  }
+  if (ball.extraType === 'BYE') {
+    return {
+      label: `${ball.extraRuns}B`,
+      className: 'border-border-strong bg-surface-elevated text-text-secondary',
+    };
+  }
+  if (ball.extraType === 'LEG_BYE') {
+    return {
+      label: `${ball.extraRuns}LB`,
+      className: 'border-border-strong bg-surface-elevated text-text-secondary',
+    };
+  }
+  if (ball.batRuns === 6) {
+    return { label: '6', className: 'border-pitch/70 bg-pitch/20 text-pitch font-semibold' };
+  }
+  if (ball.batRuns === 4) {
+    return { label: '4', className: 'border-sky-500/50 bg-sky-950/60 text-sky-200 font-semibold' };
+  }
+  if (ball.batRuns === 0) {
+    return { label: '•', className: 'border-border-subtle bg-canvas text-text-muted' };
+  }
+  return {
+    label: String(ball.batRuns),
+    className: 'border-border-subtle bg-surface-elevated text-text-primary',
+  };
+}
+
+function ScorecardTable({ scorecard }: { scorecard: InningsScorecard }) {
+  return (
+    <div className="space-y-6">
+      <div className="overflow-x-auto rounded-lg border border-border-subtle bg-surface">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle px-5 py-3.5">
+          <h3 className="text-sm font-semibold text-text-primary">
+            {scorecard.battingTeam.name} &mdash; Batting
+          </h3>
+          <span className="font-mono text-xs tabular-nums text-text-secondary">
+            {scorecard.totalRuns}/{scorecard.totalWickets} ({scorecard.overs} ov)
+          </span>
+        </div>
+        <table className="w-full text-left text-sm">
+          <thead>
+            <tr className="border-b border-border-subtle font-mono text-[11px] uppercase text-text-muted">
+              <th className="px-5 py-2.5">Batter</th>
+              <th className="px-3 py-2.5 text-right">R</th>
+              <th className="px-3 py-2.5 text-right">B</th>
+              <th className="px-3 py-2.5 text-right">4s</th>
+              <th className="px-3 py-2.5 text-right">6s</th>
+              <th className="px-5 py-2.5 text-right">SR</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border-subtle/70">
+            {scorecard.batters.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="px-5 py-6 text-center text-text-muted">
+                  Waiting for opening batters.
+                </td>
+              </tr>
+            ) : (
+              scorecard.batters.map((batter) => (
+                <tr
+                  key={batter.playerId}
+                  className={batter.isOnStrike ? 'bg-pitch-soft/15' : undefined}
+                >
+                  <td className="px-5 py-3">
+                    <p className="font-medium text-text-primary">
+                      {batter.name}
+                      {batter.isOnStrike ? <span className="ml-1 text-pitch">*</span> : null}
+                    </p>
+                    <p className="text-xs text-text-muted">
+                      {batter.dismissalText ?? (batter.isAtCrease ? 'not out' : 'yet to bat')}
+                    </p>
+                  </td>
+                  <td className="px-3 py-3 text-right font-mono tabular-nums font-medium text-text-primary">
+                    {batter.runs}
+                  </td>
+                  <td className="px-3 py-3 text-right font-mono tabular-nums text-text-secondary">
+                    {batter.balls}
+                  </td>
+                  <td className="px-3 py-3 text-right font-mono tabular-nums text-text-secondary">
+                    {batter.fours}
+                  </td>
+                  <td className="px-3 py-3 text-right font-mono tabular-nums text-text-secondary">
+                    {batter.sixes}
+                  </td>
+                  <td className="px-5 py-3 text-right font-mono tabular-nums text-text-secondary">
+                    {batter.strikeRate.toFixed(1)}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle bg-canvas/50 px-5 py-3 font-mono text-xs text-text-secondary">
+          <span>
+            Extras: <strong className="text-text-primary">{scorecard.extras.total}</strong> (w{' '}
+            {scorecard.extras.wides}, nb {scorecard.extras.noBalls}, b {scorecard.extras.byes}, lb{' '}
+            {scorecard.extras.legByes}
+            {scorecard.extras.penalties > 0 ? `, p ${scorecard.extras.penalties}` : ''})
+          </span>
+          <span className="tabular-nums">CRR: {scorecard.currentRunRate.toFixed(2)}</span>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto rounded-lg border border-border-subtle bg-surface">
+        <div className="border-b border-border-subtle px-5 py-3.5">
+          <h3 className="text-sm font-semibold text-text-primary">
+            {scorecard.bowlingTeam.name} &mdash; Bowling
+          </h3>
+        </div>
+        <table className="w-full text-left text-sm">
+          <thead>
+            <tr className="border-b border-border-subtle font-mono text-[11px] uppercase text-text-muted">
+              <th className="px-5 py-2.5">Bowler</th>
+              <th className="px-3 py-2.5 text-right">O</th>
+              <th className="px-3 py-2.5 text-right">M</th>
+              <th className="px-3 py-2.5 text-right">R</th>
+              <th className="px-3 py-2.5 text-right">W</th>
+              <th className="px-5 py-2.5 text-right">Econ</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border-subtle/70">
+            {scorecard.bowlers.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="px-5 py-6 text-center text-text-muted">
+                  No overs bowled yet.
+                </td>
+              </tr>
+            ) : (
+              scorecard.bowlers.map((bowler) => (
+                <tr
+                  key={bowler.playerId}
+                  className={bowler.isCurrentBowler ? 'bg-pitch-soft/15' : undefined}
+                >
+                  <td className="px-5 py-3 font-medium text-text-primary">
+                    {bowler.name}
+                    {bowler.isCurrentBowler ? (
+                      <span className="ml-2 font-mono text-[10px] uppercase text-pitch">
+                        bowling
+                      </span>
+                    ) : null}
+                  </td>
+                  <td className="px-3 py-3 text-right font-mono tabular-nums text-text-secondary">
+                    {bowler.overs}
+                  </td>
+                  <td className="px-3 py-3 text-right font-mono tabular-nums text-text-secondary">
+                    {bowler.maidens}
+                  </td>
+                  <td className="px-3 py-3 text-right font-mono tabular-nums text-text-secondary">
+                    {bowler.runsConceded}
+                  </td>
+                  <td className="px-3 py-3 text-right font-mono tabular-nums font-medium text-text-primary">
+                    {bowler.wickets}
+                  </td>
+                  <td className="px-5 py-3 text-right font-mono tabular-nums text-text-secondary">
+                    {bowler.economy.toFixed(2)}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+export function MatchScoreboard({ matchId }: { matchId: string }) {
+  const [selectedInnings, setSelectedInnings] = useState<number | null>(null);
+
+  const { data, isPending, isError, error, refetch } = useQuery({
+    queryKey: ['match-detail', matchId],
+    queryFn: () => fetchMatchDetail(matchId),
+    refetchInterval: 2000,
+    staleTime: 1000,
+  });
+
+  if (isPending) {
+    return (
+      <div className="mx-auto flex max-w-6xl items-center justify-center px-4 py-20 text-sm text-text-secondary">
+        <Loader2 className="mr-2 h-4 w-4 animate-spin text-pitch" strokeWidth={2} />
+        Loading match scoreboard...
+      </div>
+    );
+  }
+
+  if (isError || !data) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-16">
+        <Link
+          href="/matches"
+          className="mb-6 inline-flex items-center gap-1.5 text-sm text-text-secondary hover:text-text-primary"
+        >
+          <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
+          Back to matches
+        </Link>
+        <div className="rounded-lg border border-red-500/40 bg-red-950/30 p-6 text-sm text-red-200">
+          <div className="flex items-center gap-2 font-medium">
+            <AlertCircle className="h-4 w-4" strokeWidth={1.75} />
+            Match could not be loaded
+          </div>
+          <p className="mt-2 text-red-200/80">
+            {error instanceof Error ? error.message : 'Unable to reach match API.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            className="mt-4 rounded-md border border-red-400/40 px-3 py-1.5 text-xs font-medium hover:bg-red-900/30"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const activeScorecard =
+    data.inningsScorecards.find((inn) => inn.inningsNumber === selectedInnings) ??
+    data.currentScorecard;
+
+  const recentReversed = [...data.recentBalls].reverse();
+
+  return (
+    <motion.section
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+      className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8"
+    >
+      <Link
+        href="/matches"
+        className="mb-6 inline-flex items-center gap-1.5 text-sm text-text-secondary transition-colors hover:text-text-primary"
+      >
+        <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
+        All matches
+      </Link>
+
+      {/* Hero Scoreboard Header */}
+      <div className="rounded-lg border border-border-subtle bg-surface p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-4">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[11px] font-medium',
+                  data.status === 'LIVE'
+                    ? 'border-pitch/50 bg-pitch-soft/60 text-pitch'
+                    : data.status === 'INNINGS_BREAK'
+                      ? 'border-amber-500/40 bg-amber-950/40 text-amber-300'
+                      : 'border-border-strong bg-surface-elevated text-text-secondary',
+                )}
+              >
+                {data.status === 'LIVE' ? (
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-pitch" />
+                ) : null}
+                {data.status}
+              </span>
+              <span className="font-mono text-xs text-text-muted">
+                {data.matchType} &middot; {data.maxOvers} overs &middot; Cycle #
+                {data.activeCycleNumber} &middot; Seq #{data.lastBallSeq}
+              </span>
+            </div>
+            <h1 className="mt-2.5 text-2xl font-semibold tracking-tight text-text-primary sm:text-3xl">
+              {data.teamA.name} vs {data.teamB.name}
+            </h1>
+            <p className="mt-0.5 text-sm text-text-secondary">{data.venue}</p>
+          </div>
+
+          <div className="inline-flex items-center gap-2 rounded-md border border-border-subtle bg-canvas px-3 py-1.5 font-mono text-xs text-text-secondary">
+            <Radio
+              className={cn(
+                'h-3.5 w-3.5',
+                data.simulatorRunning ? 'text-pitch' : 'text-text-muted',
+              )}
+              strokeWidth={1.75}
+            />
+            {data.simulatorRunning ? 'Auto-polling (2s)' : 'Manual / paused'}
+          </div>
+        </div>
+
+        {/* Innings Scores */}
+        <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <div className="lg:col-span-7">
+            {data.currentScorecard ? (
+              <div>
+                <p className="font-mono text-xs uppercase tracking-wider text-text-muted">
+                  Innings {data.currentScorecard.inningsNumber} &middot;{' '}
+                  {data.currentScorecard.battingTeam.name}
+                </p>
+                <div className="mt-1 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                  <span className="font-mono text-4xl font-semibold tabular-nums text-text-primary sm:text-5xl">
+                    {data.currentScorecard.totalRuns}/{data.currentScorecard.totalWickets}
+                  </span>
+                  <span className="font-mono text-lg tabular-nums text-text-secondary">
+                    ({data.currentScorecard.overs} ov)
+                  </span>
+                  <span className="font-mono text-sm tabular-nums text-pitch">
+                    CRR {data.currentScorecard.currentRunRate.toFixed(2)}
+                  </span>
+                </div>
+
+                {data.target !== null && data.currentScorecard.remainingRuns !== null ? (
+                  <p className="mt-2 font-mono text-xs text-text-secondary">
+                    Target <strong className="text-text-primary">{data.target}</strong> &middot;
+                    Need{' '}
+                    <strong className="text-pitch">{data.currentScorecard.remainingRuns}</strong>{' '}
+                    from{' '}
+                    <strong className="text-text-primary">
+                      {data.currentScorecard.remainingLegalBalls}
+                    </strong>{' '}
+                    balls
+                    {data.currentScorecard.requiredRunRate !== null
+                      ? ` · RRR ${data.currentScorecard.requiredRunRate.toFixed(2)}`
+                      : ''}
+                  </p>
+                ) : null}
+
+                {data.resultSummary ? (
+                  <p className="mt-3 text-sm font-semibold text-pitch">{data.resultSummary}</p>
+                ) : data.status === 'INNINGS_BREAK' ? (
+                  <p className="mt-3 text-sm font-medium text-amber-300">
+                    Innings break &mdash; second innings will begin shortly.
+                  </p>
+                ) : null}
+              </div>
+            ) : (
+              <p className="text-sm text-text-muted">Waiting for match to start.</p>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:col-span-5">
+            <div className="rounded-md border border-border-subtle bg-canvas p-3.5">
+              <p className="font-mono text-[11px] uppercase text-text-muted">At Crease</p>
+              {data.currentBatter ? (
+                <div className="mt-2 space-y-1.5 text-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate font-medium text-text-primary">
+                      {data.currentBatter.name} <span className="text-pitch">*</span>
+                    </span>
+                    <span className="font-mono text-xs tabular-nums text-text-secondary">
+                      {data.currentBatter.runs} ({data.currentBatter.balls})
+                    </span>
+                  </div>
+                  {data.nonStriker ? (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-text-secondary">{data.nonStriker.name}</span>
+                      <span className="font-mono text-xs tabular-nums text-text-muted">
+                        {data.nonStriker.runs} ({data.nonStriker.balls})
+                      </span>
+                    </div>
+                  ) : null}
+                </div>
+              ) : (
+                <p className="mt-2 text-xs text-text-muted">&mdash;</p>
+              )}
+            </div>
+
+            <div className="rounded-md border border-border-subtle bg-canvas p-3.5">
+              <p className="font-mono text-[11px] uppercase text-text-muted">Bowling</p>
+              {data.currentBowler ? (
+                <div className="mt-2 text-sm">
+                  <p className="truncate font-medium text-text-primary">
+                    {data.currentBowler.name}
+                  </p>
+                  <p className="mt-1 font-mono text-xs tabular-nums text-text-secondary">
+                    {data.currentBowler.wickets}-{data.currentBowler.runsConceded} (
+                    {data.currentBowler.overs} ov &middot; Econ{' '}
+                    {data.currentBowler.economy.toFixed(2)})
+                  </p>
+                </div>
+              ) : (
+                <p className="mt-2 text-xs text-text-muted">&mdash;</p>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Recent Deliveries Strip */}
+        <div className="mt-6 border-t border-border-subtle pt-4">
+          <p className="mb-2.5 font-mono text-[11px] uppercase tracking-wider text-text-muted">
+            Recent Deliveries
+          </p>
+          {recentReversed.length === 0 ? (
+            <p className="text-xs text-text-muted">No balls bowled in this cycle yet.</p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {data.recentBalls.slice(-12).map((ball) => {
+                const chip = deliveryChip(ball);
+                return (
+                  <span
+                    key={ball.id}
+                    title={`#${ball.seq} (${ball.overNumber}.${ball.ballNumber}) ${ball.commentary ?? ''}`}
+                    className={cn(
+                      'inline-flex h-8 min-w-[2rem] items-center justify-center rounded-md border px-2 font-mono text-xs tabular-nums',
+                      chip.className,
+                    )}
+                  >
+                    {chip.label}
+                  </span>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Main Content Grid */}
+      <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
+        <div className="space-y-4 lg:col-span-8">
+          {data.inningsScorecards.length > 1 ? (
+            <div className="flex items-center gap-2">
+              {data.inningsScorecards.map((inn) => (
+                <button
+                  key={inn.inningsId}
+                  type="button"
+                  onClick={() => setSelectedInnings(inn.inningsNumber)}
+                  className={cn(
+                    'rounded-md border px-3 py-1.5 font-mono text-xs transition-colors',
+                    activeScorecard?.inningsNumber === inn.inningsNumber
+                      ? 'border-pitch/50 bg-pitch-soft/50 text-pitch'
+                      : 'border-border-subtle bg-surface text-text-secondary hover:text-text-primary',
+                  )}
+                >
+                  Inn {inn.inningsNumber}: {inn.battingTeam.shortName} {inn.totalRuns}/
+                  {inn.totalWickets}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          {activeScorecard ? <ScorecardTable scorecard={activeScorecard} /> : null}
+        </div>
+
+        {/* Ball-by-Ball Timeline */}
+        <aside className="lg:col-span-4">
+          <div className="rounded-lg border border-border-subtle bg-surface">
+            <div className="flex items-center justify-between border-b border-border-subtle px-5 py-3.5">
+              <h2 className="text-sm font-semibold text-text-primary">Ball-by-ball timeline</h2>
+              <span className="font-mono text-xs text-text-muted">Latest first</span>
+            </div>
+
+            {recentReversed.length === 0 ? (
+              <p className="px-5 py-8 text-center text-sm text-text-muted">
+                Deliveries will appear here as soon as the match begins.
+              </p>
+            ) : (
+              <ul className="divide-y divide-border-subtle/70">
+                {recentReversed.map((ball) => {
+                  const chip = deliveryChip(ball);
+                  return (
+                    <li key={ball.id} className="flex items-start gap-3 px-5 py-3.5">
+                      <span
+                        className={cn(
+                          'mt-0.5 inline-flex h-7 min-w-[2.2rem] shrink-0 items-center justify-center rounded-md border px-1.5 font-mono text-[11px] tabular-nums',
+                          chip.className,
+                        )}
+                      >
+                        {chip.label}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-text-muted">
+                          <span>
+                            Inn {ball.inningsNumber} &middot; {ball.overNumber}.{ball.ballNumber}
+                          </span>
+                          <span>#{ball.seq}</span>
+                        </div>
+                        <p className="mt-1 text-xs leading-relaxed text-text-secondary">
+                          {ball.commentary ??
+                            `${ball.bowler.name} to ${ball.batter.name}, ${ball.totalRuns} run${ball.totalRuns === 1 ? '' : 's'}.`}
+                        </p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </aside>
+      </div>
+    </motion.section>
+  );
+}

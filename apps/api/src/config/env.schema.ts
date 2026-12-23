@@ -54,6 +54,29 @@ export const envSchema = z
       .pipe(z.enum(['gemini', 'groq', 'openrouter'])),
     ADMIN_EMAIL: optionalEmail,
     ADMIN_PASSWORD: optionalString,
+    SIMULATOR_ENABLED: z
+      .string()
+      .optional()
+      .transform((value) => {
+        if (value === undefined || value.trim() === '') {
+          return undefined;
+        }
+        return value.trim().toLowerCase() === 'true';
+      }),
+    SIMULATOR_INTERVAL_MS: z.coerce
+      .number()
+      .int()
+      .min(250, 'SIMULATOR_INTERVAL_MS must be at least 250ms')
+      .max(3000, 'SIMULATOR_INTERVAL_MS must be at most 3000ms')
+      .default(2500),
+    SIMULATOR_PROFILE: z
+      .string()
+      .optional()
+      .transform((value) => {
+        const normalized = value?.trim().toLowerCase();
+        return normalized && normalized.length > 0 ? normalized : 'balanced';
+      })
+      .pipe(z.enum(['balanced', 'high_scoring', 'bowling_friendly'])),
   })
   .superRefine((values, ctx) => {
     if (values.NODE_ENV === 'production' && values.JWT_SECRET.length < 32) {

@@ -10,6 +10,7 @@ import { notFoundMiddleware } from './middleware/notFound.js';
 import { requestIdMiddleware } from './middleware/requestId.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
+import { matchesRouter } from './modules/matches/matches.routes.js';
 import { usersRouter } from './modules/users/users.routes.js';
 
 export const createApp = (): Express => {
@@ -52,6 +53,7 @@ export const createApp = (): Express => {
   app.use('/api', healthRouter);
   app.use('/api/auth', authRouter);
   app.use('/api/users', usersRouter);
+  app.use('/api/matches', matchesRouter);
 
   app.use(notFoundMiddleware);
   app.use(errorHandler);

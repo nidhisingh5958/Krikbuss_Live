@@ -4,6 +4,7 @@ import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { connectDatabase, disconnectDatabase } from './infrastructure/prisma.js';
 import { connectRedis, disconnectRedis } from './infrastructure/redis.js';
+import { simulatorService } from './modules/simulator/simulator.service.js';
 
 const startServer = async (): Promise<void> => {
   const app = createApp();
@@ -11,8 +12,10 @@ const startServer = async (): Promise<void> => {
 
   // Connect infrastructure dependencies before accepting traffic.
   // Log warnings in development if a dependency is temporarily offline so health returns 503.
+  let dbReady = false;
   try {
     await connectDatabase();
+    dbReady = true;
   } catch (error) {
     logger.error(
       { err: error instanceof Error ? error.message : error },
@@ -42,6 +45,17 @@ const startServer = async (): Promise<void> => {
     });
   });
 
+  if (dbReady) {
+    try {
+      await simulatorService.startDemoIfEnabled();
+    } catch (error) {
+      logger.error(
+        { err: error instanceof Error ? error.message : error },
+        'Failed to start live demo simulator during startup',
+      );
+    }
+  }
+
   let shuttingDown = false;
 
   const shutdown = async (signal: string): Promise<void> => {
@@ -59,6 +73,7 @@ const startServer = async (): Promise<void> => {
     forceTimer.unref();
 
     try {
+      await simulatorService.shutdownAll();
       await new Promise<void>((resolve, reject) => {
         server.close((error) => (error ? reject(error) : resolve()));
       });

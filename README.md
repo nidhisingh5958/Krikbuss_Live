@@ -2,77 +2,52 @@
 
 Production-oriented real-time cricket platform with AI-powered features.
 
-This repository currently includes:
+Implemented phases:
 
-- **Part 1 (Foundation):** pnpm monorepo, shared TypeScript contracts, Docker Compose infrastructure, validated env config, Express API health endpoint, Next.js App Router shell, and [architecture documentation](docs/architecture.md).
-- **Part 2 (Auth, Authorization & Database):** Normalized PostgreSQL/Prisma schema, migrations, idempotent seed scripts, Argon2id password hashing, HS256 JWT + HttpOnly cookie auth, Redis-backed logout revocation & rate limiting, RBAC middleware, profile APIs, and functional `/login`, `/signup`, and `/profile` pages.
+- **Part 1 (Foundation):** pnpm monorepo, shared TypeScript contracts, Docker Compose infrastructure, validated env config, Express API health endpoint, Next.js App Router shell.
+- **Part 2 (Auth, Authorization & Database):** Normalized PostgreSQL/Prisma schema, migrations, idempotent seeds, Argon2id hashing, HS256 JWT + HttpOnly cookie auth, Redis-backed logout revocation & rate limiting, live DB-checked RBAC, profile APIs, and functional `/login`, `/signup`, `/profile` pages.
+- **Part 3 (Cricket Engine & Live Simulator):** Pure mathematically accurate cricket scoring engine, atomic monotonic ball sequence persistence, infinite `MatchCycle` demo match (`id = "demo"`), distributed DB-locked simulator, internal `ball.created` event bus, matches/ball-history/admin-simulate APIs, and live polling match directory + scoreboard pages.
 
-See:
+## Documentation
 
 - [docs/architecture.md](docs/architecture.md) — system architecture, replay & scalability plan
-- [docs/database.md](docs/database.md) — ER diagram, models, constraints, migrations & seeding
+- [docs/database.md](docs/database.md) — ER diagram, models, constraints & migrations
 - [docs/authentication.md](docs/authentication.md) — auth flows, JWT/cookie strategy, RBAC & admin provisioning
+- [docs/cricket-engine.md](docs/cricket-engine.md) — scoring engine, atomic sequencing & `ball.created` events
+- [docs/scoring-rules.md](docs/scoring-rules.md) — legal/illegal deliveries, overs math, wickets & strike rotation
+- [docs/simulator.md](docs/simulator.md) — simulator config, probability model, match cycles & restart safety
+- [docs/api-matches.md](docs/api-matches.md) — `/api/matches` request/response examples
 
 ## Quick Start
 
-1. **Copy environment template**
-
+1. `cp .env.example .env` and configure `POSTGRES_PASSWORD`, `DATABASE_URL`, `JWT_SECRET`.
+2. `pnpm install`
+3. `pnpm docker:up`
+4. Apply migrations, generate Prisma client & seed the 22-player `demo` match:
    ```bash
-   cp .env.example .env
-   ```
-
-   Configure `POSTGRES_PASSWORD`, `DATABASE_URL`, and `JWT_SECRET` in `.env`. AI API keys remain optional.
-
-2. **Install dependencies**
-
-   ```bash
-   pnpm install
-   ```
-
-3. **Start PostgreSQL & Redis**
-
-   ```bash
-   pnpm docker:up
-   pnpm docker:ps
-   ```
-
-4. **Apply migrations, seed data & generate Prisma client**
-
-   ```bash
-   pnpm db:migrate:deploy
+   set -a && source .env && set +a && pnpm db:migrate:deploy
    pnpm db:generate
    pnpm db:seed
    ```
-
-   To provision an admin user, set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env` and run `pnpm db:seed:admin`.
-
-5. **Run development servers**
-
+5. Start the stack (`SIMULATOR_ENABLED=true`, `SIMULATOR_INTERVAL_MS=2500` by default):
    ```bash
    pnpm dev
    ```
-
    - Web app: `http://localhost:3000`
-   - API health: `http://localhost:4000/api/health`
+   - Matches list: `http://localhost:3000/matches`
+   - Live demo scoreboard: `http://localhost:3000/matches/demo`
+   - Demo match API: `http://localhost:4000/api/matches/demo`
+   - Health check: `http://localhost:4000/api/health`
 
 ## Common Scripts
 
-| Command                               | Description                                                           |
-| ------------------------------------- | --------------------------------------------------------------------- |
-| `pnpm dev`                            | Run shared watcher, API, and web dev servers                          |
-| `pnpm build`                          | Build `@krikbuzz/shared`, `@krikbuzz/api`, and `@krikbuzz/web`        |
-| `pnpm typecheck`                      | Build shared contracts and run TypeScript checks across workspace     |
-| `pnpm lint`                           | Run ESLint across the repository                                      |
-| `pnpm format:check`                   | Check Prettier formatting                                             |
-| `pnpm test`                           | Run Vitest suites (API DB tests use isolated `krikbuzz_test` DB)      |
-| `pnpm db:validate`                    | Validate Prisma schema                                                |
-| `pnpm db:migrate`                     | Create/apply development migration                                    |
-| `pnpm db:migrate:deploy`              | Apply committed migrations non-destructively                          |
-| `pnpm db:seed`                        | Seed demo teams, players, `demo` match, innings 1, and optional admin |
-| `pnpm db:seed:admin`                  | Provision admin account from `ADMIN_EMAIL` / `ADMIN_PASSWORD`         |
-| `pnpm docker:up` / `pnpm docker:down` | Manage PostgreSQL and Redis containers                                |
-
-## Implemented vs Placeholder Routes (`apps/web`)
-
-- **Implemented (Part 2):** `/login`, `/signup`, `/profile`
-- **Placeholders (Part 3+):** `/`, `/matches`, `/matches/[id]`, `/predictions`, `/leaderboard`, `/fan-zone`
+| Command              | Description                                                                      |
+| -------------------- | -------------------------------------------------------------------------------- |
+| `pnpm dev`           | Run shared watcher, API (with live `demo` simulator), and web dev servers        |
+| `pnpm build`         | Build `@krikbuzz/shared`, `@krikbuzz/api`, and `@krikbuzz/web`                   |
+| `pnpm typecheck`     | Build shared contracts and run TypeScript checks across workspace                |
+| `pnpm lint`          | Run ESLint across the repository                                                 |
+| `pnpm format:check`  | Check Prettier formatting                                                        |
+| `pnpm test`          | Run Vitest suites (DB integration tests use isolated `krikbuzz_test` DB)         |
+| `pnpm db:seed`       | Idempotently seed 2 teams, 22 players, match `demo`, cycle 1, and optional admin |
+| `pnpm db:seed:admin` | Provision admin user from `ADMIN_EMAIL` / `ADMIN_PASSWORD`                       |
