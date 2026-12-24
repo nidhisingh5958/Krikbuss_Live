@@ -5,7 +5,10 @@ import type {
   WsBallMessage,
   WsConnectedMessage,
   WsErrorMessage,
+  WsLeaderboardUpdatedMessage,
   WsPongMessage,
+  WsPredictionLockedMessage,
+  WsPredictionOverScoredMessage,
   WsReplayCompleteMessage,
   WsServerMessage,
 } from '@krikbuzz/shared';
@@ -39,11 +42,20 @@ export interface RedisBallBroadcastPayload {
   publishedAt: string;
 }
 
+export type RedisMatchChannelPayload =
+  | RedisBallBroadcastPayload
+  | WsPredictionLockedMessage
+  | WsPredictionOverScoredMessage
+  | WsLeaderboardUpdatedMessage;
+
 export type {
   WsBallMessage,
   WsConnectedMessage,
   WsErrorMessage,
+  WsLeaderboardUpdatedMessage,
   WsPongMessage,
+  WsPredictionLockedMessage,
+  WsPredictionOverScoredMessage,
   WsReplayCompleteMessage,
   WsServerMessage,
 };

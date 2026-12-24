@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { useMatchSocket } from '@/hooks/useMatchSocket';
 import { cn } from '@/lib/cn';
 import type { MatchConnectionStatus } from '@/lib/match-socket-state';
+import { PredictionCard } from './prediction-card';
 
 function connectionBadge(status: MatchConnectionStatus): {
   label: string;
@@ -507,8 +508,10 @@ export function MatchScoreboard({ matchId }: { matchId: string }) {
           {activeScorecard ? <ScorecardTable scorecard={activeScorecard} /> : null}
         </div>
 
-        {/* Ball-by-Ball Timeline */}
-        <aside className="lg:col-span-4">
+        {/* Prediction Card & Ball-by-Ball Timeline */}
+        <aside className="space-y-6 lg:col-span-4">
+          <PredictionCard matchId={matchId} />
+
           <div className="rounded-lg border border-border-subtle bg-surface">
             <div className="flex items-center justify-between border-b border-border-subtle px-5 py-3.5">
               <h2 className="text-sm font-semibold text-text-primary">Ball-by-ball timeline</h2>

@@ -69,9 +69,18 @@ async function createMatchFixture() {
       status: MatchStatus.LIVE,
     },
   });
+  const cycle = await prisma.matchCycle.create({
+    data: {
+      matchId: match.id,
+      cycleNumber: 1,
+      status: 'LIVE',
+      currentInnings: 1,
+    },
+  });
   const innings = await prisma.innings.create({
     data: {
       matchId: match.id,
+      cycleId: cycle.id,
       inningsNumber: 1,
       battingTeamId: teamA.id,
       bowlingTeamId: teamB.id,
@@ -86,7 +95,7 @@ async function createMatchFixture() {
     },
   });
 
-  return { teamA, teamB, batter, bowler, match, innings, user };
+  return { teamA, teamB, batter, bowler, match, cycle, innings, user };
 }
 
 describe('Database constraints and relationships', () => {
@@ -119,13 +128,15 @@ describe('Database constraints and relationships', () => {
     ).rejects.toThrow(Prisma.PrismaClientKnownRequestError);
   });
 
-  it('enforces unique prediction per user, match, innings, and over', async () => {
-    const { user, match } = await createMatchFixture();
+  it('enforces unique prediction per user, match, cycle, innings, and over', async () => {
+    const { user, match, cycle, innings } = await createMatchFixture();
 
     await prisma.prediction.create({
       data: {
         userId: user.id,
         matchId: match.id,
+        cycleId: cycle.id,
+        inningsId: innings.id,
         inningsNumber: 1,
         overNumber: 1,
         bucket: PredictionBucket.SIX_TO_TEN,
@@ -137,6 +148,8 @@ describe('Database constraints and relationships', () => {
         data: {
           userId: user.id,
           matchId: match.id,
+          cycleId: cycle.id,
+          inningsId: innings.id,
           inningsNumber: 1,
           overNumber: 1,
           bucket: PredictionBucket.ELEVEN_PLUS,
@@ -198,12 +211,14 @@ describe('Database constraints and relationships', () => {
   });
 
   it('restricts deleting users with predictions and cascades ball commentary cleanup', async () => {
-    const { user, match, innings, batter, bowler } = await createMatchFixture();
+    const { user, match, cycle, innings, batter, bowler } = await createMatchFixture();
 
     await prisma.prediction.create({
       data: {
         userId: user.id,
         matchId: match.id,
+        cycleId: cycle.id,
+        inningsId: innings.id,
         inningsNumber: 1,
         overNumber: 2,
         bucket: PredictionBucket.ZERO_TO_FIVE,

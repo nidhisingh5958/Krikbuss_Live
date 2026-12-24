@@ -52,6 +52,33 @@ export const simulateActionSchema = z
 
 export const predictionBucketSchema = z.enum(['ZERO_TO_FIVE', 'SIX_TO_TEN', 'ELEVEN_PLUS']);
 
+export const predictionBucketLabelSchema = z.enum(['0-5', '6-10', '11+']);
+
+export const predictionStatusSchema = z.enum(['PENDING', 'LOCKED', 'SCORED', 'CANCELLED']);
+
+export const submitPredictionSchema = z
+  .object({
+    innings: z.number().int().min(1).max(2),
+    over: z.number().int().min(1).max(50),
+    bucket: predictionBucketLabelSchema,
+  })
+  .strict();
+
+export const leaderboardQuerySchema = z.object({
+  cycleId: z.string().uuid().optional(),
+  period: z.enum(['all']).default('all'),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
+export const predictionHistoryQuerySchema = z.object({
+  cycleId: z.string().uuid().optional(),
+  innings: z.coerce.number().int().min(1).max(2).optional(),
+  status: predictionStatusSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
 export const moderationStatusSchema = z.enum(['PENDING', 'APPROVED', 'REJECTED']);
 
 export const emailSchema = z

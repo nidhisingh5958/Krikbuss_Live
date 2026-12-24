@@ -1,4 +1,5 @@
 import type { BallHistoryItem, InningsScorecard } from './match.js';
+import type { PredictionBucketLabel } from './prediction.js';
 
 /**
  * Strongly typed WebSocket protocol messages for Part 4 real-time match feeds.
@@ -42,8 +43,45 @@ export interface WsErrorMessage {
   message: string;
 }
 
+export interface WsPredictionLockedMessage {
+  type: 'prediction.locked';
+  eventId: string;
+  matchId: string;
+  cycleId: string;
+  innings: number;
+  over: number;
+  serverTime: string;
+}
+
+export interface WsPredictionOverScoredMessage {
+  type: 'prediction.over_scored';
+  eventId: string;
+  matchId: string;
+  cycleId: string;
+  innings: number;
+  over: number;
+  actualRuns: number;
+  actualBucket: PredictionBucketLabel;
+  serverTime: string;
+}
+
+export interface WsLeaderboardUpdatedMessage {
+  type: 'leaderboard.updated';
+  eventId: string;
+  matchId: string;
+  cycleId: string;
+  updatedAt: string;
+}
+
 export type WsServerMessage =
-  WsConnectedMessage | WsReplayCompleteMessage | WsBallMessage | WsPongMessage | WsErrorMessage;
+  | WsConnectedMessage
+  | WsReplayCompleteMessage
+  | WsBallMessage
+  | WsPredictionLockedMessage
+  | WsPredictionOverScoredMessage
+  | WsLeaderboardUpdatedMessage
+  | WsPongMessage
+  | WsErrorMessage;
 
 export type WsClientInboundMessage = { type: 'ping' };
 

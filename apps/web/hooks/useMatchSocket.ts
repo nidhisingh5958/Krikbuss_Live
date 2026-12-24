@@ -1,6 +1,7 @@
 'use client';
 
 import type { MatchDetail, WsServerMessage } from '@krikbuzz/shared';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { publicEnv } from '@/lib/env';
 import {
@@ -23,6 +24,7 @@ export interface UseMatchSocketResult {
 }
 
 export function useMatchSocket(matchId: string): UseMatchSocketResult {
+  const queryClient = useQueryClient();
   const [match, setMatch] = useState<MatchDetail | null>(null);
   const [status, setStatus] = useState<MatchConnectionStatus>('CONNECTING');
   const [lastSeq, setLastSeq] = useState<number>(0);
@@ -38,6 +40,7 @@ export function useMatchSocket(matchId: string): UseMatchSocketResult {
   const recoveringRef = useRef<boolean>(false);
   const targetSeqRef = useRef<number>(0);
   const caughtUpRef = useRef<boolean>(false);
+  const seenPredictionEventIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     matchRef.current = match;
@@ -222,6 +225,33 @@ export function useMatchSocket(matchId: string): UseMatchSocketResult {
             break;
           }
 
+          case 'prediction.locked': {
+            if (seenPredictionEventIdsRef.current.has(msg.eventId)) return;
+            seenPredictionEventIdsRef.current.add(msg.eventId);
+            if (seenPredictionEventIdsRef.current.size > 200) {
+              seenPredictionEventIdsRef.current.clear();
+            }
+            void queryClient.invalidateQueries({ queryKey: ['prediction-status', matchId] });
+            void queryClient.invalidateQueries({ queryKey: ['my-predictions', matchId] });
+            break;
+          }
+
+          case 'prediction.over_scored': {
+            if (seenPredictionEventIdsRef.current.has(msg.eventId)) return;
+            seenPredictionEventIdsRef.current.add(msg.eventId);
+            void queryClient.invalidateQueries({ queryKey: ['prediction-status', matchId] });
+            void queryClient.invalidateQueries({ queryKey: ['my-predictions', matchId] });
+            break;
+          }
+
+          case 'leaderboard.updated': {
+            if (seenPredictionEventIdsRef.current.has(msg.eventId)) return;
+            seenPredictionEventIdsRef.current.add(msg.eventId);
+            void queryClient.invalidateQueries({ queryKey: ['match-leaderboard', matchId] });
+            void queryClient.invalidateQueries({ queryKey: ['global-leaderboard'] });
+            break;
+          }
+
           case 'error': {
             if (msg.code === 'INVALID_MATCH') {
               setError(msg.message);
@@ -293,7 +323,7 @@ export function useMatchSocket(matchId: string): UseMatchSocketResult {
       clearReconnectTimer();
       closeExistingSocket();
     };
-  }, [matchId, manualTrigger, recoverGapsAndSnapshot]);
+  }, [matchId, manualTrigger, recoverGapsAndSnapshot, queryClient]);
 
   return { match, status, lastSeq, isLoading, error, reconnect };
 }

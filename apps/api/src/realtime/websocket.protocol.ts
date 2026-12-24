@@ -73,3 +73,40 @@ export const redisBallBroadcastSchema = z.object({
   scorecard: z.unknown().nullable(),
   publishedAt: z.string(),
 });
+
+export const redisPredictionLockedSchema = z.object({
+  type: z.literal('prediction.locked'),
+  eventId: z.string().min(1),
+  matchId: z.string().min(1),
+  cycleId: z.string().min(1),
+  innings: z.number().int().positive(),
+  over: z.number().int().positive(),
+  serverTime: z.string(),
+});
+
+export const redisPredictionOverScoredSchema = z.object({
+  type: z.literal('prediction.over_scored'),
+  eventId: z.string().min(1),
+  matchId: z.string().min(1),
+  cycleId: z.string().min(1),
+  innings: z.number().int().positive(),
+  over: z.number().int().positive(),
+  actualRuns: z.number().int().nonnegative(),
+  actualBucket: z.enum(['0-5', '6-10', '11+']),
+  serverTime: z.string(),
+});
+
+export const redisLeaderboardUpdatedSchema = z.object({
+  type: z.literal('leaderboard.updated'),
+  eventId: z.string().min(1),
+  matchId: z.string().min(1),
+  cycleId: z.string().min(1),
+  updatedAt: z.string(),
+});
+
+export const redisMatchEventSchema = z.union([
+  redisBallBroadcastSchema,
+  redisPredictionLockedSchema,
+  redisPredictionOverScoredSchema,
+  redisLeaderboardUpdatedSchema,
+]);

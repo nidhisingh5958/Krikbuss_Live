@@ -5,30 +5,37 @@ import { prisma } from '../infrastructure/prisma.js';
 import { redisPublisher } from '../infrastructure/redis/redis.pub.js';
 import { toBallHistoryItem } from '../modules/cricket/cricket.repository.js';
 import { cricketEventBus } from '../modules/cricket/cricket.events.js';
+import { predictionEventBus } from '../modules/predictions/predictions.events.js';
+import type { PredictionDomainEvent } from '../modules/predictions/predictions.types.js';
 import { wsMetrics } from './websocket.metrics.js';
-import type { RedisBallBroadcastPayload } from './websocket.types.js';
+import type { RedisMatchChannelPayload } from './websocket.types.js';
 
-export type LocalFallbackBroadcast = (payload: RedisBallBroadcastPayload) => void;
+export type LocalFallbackBroadcast = (payload: RedisMatchChannelPayload) => void;
 
 /**
- * Bridges Part 3's internal `cricketEventBus` (`ball.created`) into Redis Pub/Sub.
+ * Bridges internal domain event buses (`cricketEventBus` and `predictionEventBus`)
+ * into the existing Redis Pub/Sub match channel.
  *
- * Single-path delivery rule (no duplicate local + Redis emission):
- * - When Redis publisher is connected, publishes to `krikbuzz:match:{matchId}:balls`
- *   and every API instance (including this one) fans out via Redis subscriber.
- * - When Redis is temporarily unavailable, falls back directly to local WS delivery
- *   so fans connected to this instance continue receiving live balls immediately.
+ * Single-path delivery rule:
+ * - When Redis is connected, publishes to `krikbuzz:match:{matchId}:balls` so every
+ *   API instance (including this one) fans out via Redis subscriber.
+ * - When Redis is temporarily unavailable, falls back directly to local WS delivery.
  */
 export class WebSocketEventPublisher {
-  private unsubscribeBus: (() => void) | null = null;
+  private unsubscribeBallBus: (() => void) | null = null;
+  private unsubscribePredictionBus: (() => void) | null = null;
   private localFallback: LocalFallbackBroadcast | null = null;
 
   public start(localFallback: LocalFallbackBroadcast): void {
     this.stop();
     this.localFallback = localFallback;
 
-    this.unsubscribeBus = cricketEventBus.onBallCreated(async (event) => {
+    this.unsubscribeBallBus = cricketEventBus.onBallCreated(async (event) => {
       await this.handleBallCreated(event);
+    });
+
+    this.unsubscribePredictionBus = predictionEventBus.onEvent(async (event) => {
+      await this.handlePredictionEvent(event);
     });
   }
 
@@ -56,10 +63,30 @@ export class WebSocketEventPublisher {
     return toBallHistoryItem(row);
   }
 
+  private async publishOrFallback(
+    matchId: string,
+    payload: RedisMatchChannelPayload,
+  ): Promise<void> {
+    const json = JSON.stringify(payload);
+    const published = await redisPublisher.publishMatchBall(matchId, json);
+
+    if (published) {
+      wsMetrics.eventsPublished += 1;
+      return;
+    }
+
+    wsMetrics.redisPublishFailures += 1;
+    logger.warn(
+      { matchId, eventType: payload.type },
+      'Redis unavailable; falling back to local WebSocket broadcast',
+    );
+    this.localFallback?.(payload);
+  }
+
   public async handleBallCreated(event: BallCreatedEvent): Promise<void> {
     const ballHistory = await this.resolveBallHistory(event);
 
-    const payload: RedisBallBroadcastPayload = {
+    const payload: RedisMatchChannelPayload = {
       eventId: crypto.randomUUID(),
       type: 'ball',
       matchId: event.matchId,
@@ -70,27 +97,57 @@ export class WebSocketEventPublisher {
       publishedAt: new Date().toISOString(),
     };
 
-    const json = JSON.stringify(payload);
-    const published = await redisPublisher.publishMatchBall(event.matchId, json);
+    await this.publishOrFallback(event.matchId, payload);
+  }
 
-    if (published) {
-      wsMetrics.eventsPublished += 1;
+  public async handlePredictionEvent(event: PredictionDomainEvent): Promise<void> {
+    const nowIso = new Date().toISOString();
+
+    if (event.type === 'prediction.locked') {
+      await this.publishOrFallback(event.matchId, {
+        type: 'prediction.locked',
+        eventId: crypto.randomUUID(),
+        matchId: event.matchId,
+        cycleId: event.cycleId,
+        innings: event.innings,
+        over: event.over,
+        serverTime: nowIso,
+      });
       return;
     }
 
-    // Redis outage fallback: keep healthy local clients up-to-date.
-    wsMetrics.redisPublishFailures += 1;
-    logger.warn(
-      { matchId: event.matchId, seq: event.seq },
-      'Redis unavailable; falling back to local WebSocket broadcast',
-    );
-    this.localFallback?.(payload);
+    if (event.type === 'prediction.over_scored') {
+      await this.publishOrFallback(event.matchId, {
+        type: 'prediction.over_scored',
+        eventId: crypto.randomUUID(),
+        matchId: event.matchId,
+        cycleId: event.cycleId,
+        innings: event.innings,
+        over: event.over,
+        actualRuns: event.actualRuns,
+        actualBucket: event.actualBucket,
+        serverTime: nowIso,
+      });
+      return;
+    }
+
+    await this.publishOrFallback(event.matchId, {
+      type: 'leaderboard.updated',
+      eventId: crypto.randomUUID(),
+      matchId: event.matchId,
+      cycleId: event.cycleId,
+      updatedAt: nowIso,
+    });
   }
 
   public stop(): void {
-    if (this.unsubscribeBus) {
-      this.unsubscribeBus();
-      this.unsubscribeBus = null;
+    if (this.unsubscribeBallBus) {
+      this.unsubscribeBallBus();
+      this.unsubscribeBallBus = null;
+    }
+    if (this.unsubscribePredictionBus) {
+      this.unsubscribePredictionBus();
+      this.unsubscribePredictionBus = null;
     }
     this.localFallback = null;
   }

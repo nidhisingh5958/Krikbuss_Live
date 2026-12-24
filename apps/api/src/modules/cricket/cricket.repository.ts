@@ -15,6 +15,12 @@ import type {
 } from '@krikbuzz/shared';
 import { prisma } from '../../infrastructure/prisma.js';
 import { AppError } from '../../utils/AppError.js';
+import { lockPredictionsForOverTx } from '../predictions/predictions.locking.js';
+import {
+  cancelUnstartedPredictionsTx,
+  scoreCompletedOverTx,
+} from '../predictions/predictions.scoring.js';
+import type { LockOverResult, OverScoringResult } from '../predictions/predictions.types.js';
 import {
   computeInningsScorecard,
   evaluateMatchResult,
@@ -204,6 +210,8 @@ export interface CommittedBallOutcome {
   isOverComplete: boolean;
   isInningsComplete: boolean;
   isMatchComplete: boolean;
+  predictionLocked: LockOverResult | null;
+  predictionScored: OverScoringResult | null;
 }
 
 export async function recordBallTransaction(
@@ -487,6 +495,30 @@ export async function recordBallTransaction(
         currentBowlerId: applied.isInningsComplete ? null : nextBowlerId,
       });
 
+      // Atomic prediction lifecycle hooks inside the same match-locked transaction.
+      // Works even when delivery #1 is illegal (wide / no-ball).
+      let predictionLocked: LockOverResult | null = null;
+      if (applied.deliveryNumber === 1) {
+        predictionLocked = await lockPredictionsForOverTx(tx, {
+          inningsId: currentInnings.id,
+          inningsNumber: currentInnings.inningsNumber,
+          zeroIndexedOverNumber: applied.overNumber,
+        });
+      }
+
+      let predictionScored: OverScoringResult | null = null;
+      if (applied.isOverComplete) {
+        predictionScored = await scoreCompletedOverTx(tx, {
+          inningsId: currentInnings.id,
+          inningsNumber: currentInnings.inningsNumber,
+          zeroIndexedOverNumber: applied.overNumber,
+        });
+      }
+
+      if (applied.isInningsComplete) {
+        await cancelUnstartedPredictionsTx(tx, currentInnings.id);
+      }
+
       return {
         matchId: match.id,
         cycleId: cycle.id,
@@ -499,6 +531,8 @@ export async function recordBallTransaction(
         isOverComplete: applied.isOverComplete,
         isInningsComplete: applied.isInningsComplete,
         isMatchComplete,
+        predictionLocked,
+        predictionScored,
       };
     },
     { maxWait: 5_000, timeout: 10_000 },

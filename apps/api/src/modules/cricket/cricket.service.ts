@@ -9,6 +9,8 @@ import { prisma } from '../../infrastructure/prisma.js';
 import { AppError } from '../../utils/AppError.js';
 import { computeInningsScorecard, computeRunRate, formatOvers } from './cricket.engine.js';
 import { cricketEventBus } from './cricket.events.js';
+import { invalidateLeaderboardCache } from '../leaderboard/leaderboard.service.js';
+import { predictionEventBus } from '../predictions/predictions.events.js';
 import {
   recordBallTransaction,
   toBallCalcRecord,
@@ -38,6 +40,35 @@ export async function recordBall(
     ballHistory: outcome.ballHistory,
     scorecard: outcome.scorecard,
   });
+
+  // 3. Emit post-commit prediction lifecycle events & invalidate cached leaderboards.
+  if (outcome.predictionLocked) {
+    predictionEventBus.emit({
+      type: 'prediction.locked',
+      matchId: outcome.matchId,
+      cycleId: outcome.cycleId,
+      innings: outcome.predictionLocked.inningsNumber,
+      over: outcome.predictionLocked.over,
+    });
+  }
+
+  if (outcome.predictionScored) {
+    await invalidateLeaderboardCache(outcome.matchId, outcome.cycleId);
+    predictionEventBus.emit({
+      type: 'prediction.over_scored',
+      matchId: outcome.matchId,
+      cycleId: outcome.cycleId,
+      innings: outcome.predictionScored.inningsNumber,
+      over: outcome.predictionScored.over,
+      actualRuns: outcome.predictionScored.actualRuns,
+      actualBucket: outcome.predictionScored.actualBucket,
+    });
+    predictionEventBus.emit({
+      type: 'leaderboard.updated',
+      matchId: outcome.matchId,
+      cycleId: outcome.cycleId,
+    });
+  }
 
   return outcome;
 }

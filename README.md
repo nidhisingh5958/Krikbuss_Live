@@ -8,6 +8,7 @@ Implemented phases:
 - **Part 2 (Auth, Authorization & Database):** Normalized PostgreSQL/Prisma schema, migrations, idempotent seeds, Argon2id hashing, HS256 JWT + HttpOnly cookie auth, Redis-backed logout revocation & rate limiting, live DB-checked RBAC, profile APIs, and functional `/login`, `/signup`, `/profile` pages.
 - **Part 3 (Cricket Engine & Live Simulator):** Pure mathematically accurate cricket scoring engine, atomic monotonic ball sequence persistence, infinite `MatchCycle` demo match (`id = "demo"`), distributed DB-locked simulator, internal `ball.created` event bus, matches/ball-history/admin-simulate APIs, and live match directory + scoreboard pages.
 - **Part 4 (WebSocket Real-Time Infrastructure):** `ws` gateway at `/ws` with Redis Pub/Sub cross-instance fan-out, race-condition-proof sequence replay, short-lived WS tickets (`POST /api/auth/ws-ticket`), heartbeats, backpressure protection, `/api/health/ready` readiness endpoint, frontend `useMatchSocket` hook (no polling!), and 50-client load-test script.
+- **Part 5 (Predictions & Leaderboard):** Over-by-over run predictions (`0-5` / `6-10` / `11+`), transactional locking on delivery #1 (incl. wides/no-balls), idempotent scoring (`+10` / `+3` / `0`), Redis-cached competition-ranked match & global leaderboards, real-time WS prediction events, live `PredictionCard` on `/matches/[id]`, `/predictions` history page, and `/leaderboard` UI.
 
 ## Documentation
 
@@ -23,6 +24,11 @@ Implemented phases:
 - [docs/replay-and-reconnection.md](docs/replay-and-reconnection.md) — race-condition-proof replay & gap recovery
 - [docs/redis-pubsub.md](docs/redis-pubsub.md) — channel naming, refcounting & outage fallback
 - [docs/realtime-load-testing.md](docs/realtime-load-testing.md) — running the 50-client WS load test
+- [docs/predictions.md](docs/predictions.md) — prediction buckets, endpoints & DB constraints
+- [docs/prediction-scoring.md](docs/prediction-scoring.md) — exact/adjacent/incorrect scoring rules
+- [docs/prediction-lifecycle.md](docs/prediction-lifecycle.md) — transactional locking & idempotency
+- [docs/leaderboard.md](docs/leaderboard.md) — competition ranking, tie-breaking & caching
+- [docs/prediction-events.md](docs/prediction-events.md) — WebSocket prediction events & recovery
 
 ## Quick Start
 

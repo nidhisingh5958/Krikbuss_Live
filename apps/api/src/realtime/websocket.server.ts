@@ -12,7 +12,7 @@ import { MAX_CONSECUTIVE_SLOW_DROPS, WS_CLOSE_CODES, WS_PATH } from './websocket
 import { WebSocketHeartbeat } from './websocket.heartbeat.js';
 import { wsMetrics } from './websocket.metrics.js';
 import {
-  redisBallBroadcastSchema,
+  redisMatchEventSchema,
   wsClientInboundSchema,
   wsQueryParamsSchema,
 } from './websocket.protocol.js';
@@ -21,6 +21,7 @@ import { WebSocketRegistry } from './websocket.registry.js';
 import { runReplayAndTransitionToLive } from './websocket.replay.js';
 import type {
   RedisBallBroadcastPayload,
+  RedisMatchChannelPayload,
   WsBallMessage,
   WsConnectionRecord,
   WsErrorMessage,
@@ -76,7 +77,7 @@ export class WebSocketGateway {
     }
 
     wsEventPublisher.start((payload) => {
-      this.broadcastBall(payload);
+      this.broadcastEvent(payload);
     });
 
     this.heartbeat.start({
@@ -330,17 +331,45 @@ export class WebSocketGateway {
       return;
     }
 
-    const result = redisBallBroadcastSchema.safeParse(parsed);
+    const result = redisMatchEventSchema.safeParse(parsed);
     if (!result.success) {
       wsMetrics.invalidRedisPayloads += 1;
-      logger.warn({ matchId }, 'Ignored invalid ball event schema from Redis channel');
+      logger.warn({ matchId }, 'Ignored invalid event schema from Redis channel');
       return;
     }
 
-    this.broadcastBall({
-      ...result.data,
-      scorecard: result.data.scorecard as InningsScorecard | null,
-    });
+    if (result.data.type === 'ball') {
+      this.broadcastBall({
+        ...result.data,
+        scorecard: result.data.scorecard as InningsScorecard | null,
+      });
+      return;
+    }
+
+    this.broadcastEvent(result.data);
+  }
+
+  public broadcastEvent(payload: RedisMatchChannelPayload): void {
+    if (payload.type === 'ball') {
+      this.broadcastBall(payload);
+      return;
+    }
+
+    const connections = this.registry.getRoomConnections(payload.matchId);
+    if (connections.length === 0) {
+      return;
+    }
+
+    // Prediction events do not share ball sequence numbers and are delivered independently.
+    const serialized = JSON.stringify(payload);
+    for (const conn of connections) {
+      if (conn.mode === 'closing') {
+        continue;
+      }
+      if (this.sendJson(conn, serialized)) {
+        wsMetrics.eventsDelivered += 1;
+      }
+    }
   }
 
   public broadcastBall(payload: RedisBallBroadcastPayload): void {

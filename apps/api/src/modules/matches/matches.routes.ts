@@ -3,6 +3,8 @@ import { ballsQuerySchema, simulateActionSchema } from '@krikbuzz/shared';
 import { z } from 'zod';
 import { authenticateUser, requireAdmin } from '../../middleware/authenticate.js';
 import { validateRequest } from '../../middleware/validate.js';
+import { matchLeaderboardRouter } from '../leaderboard/leaderboard.routes.js';
+import { matchPredictionsRouter } from '../predictions/predictions.routes.js';
 import { controlSimulation, getBalls, getMatchById, getMatches } from './matches.controller.js';
 
 const matchIdParamSchema = z.object({
@@ -27,3 +29,6 @@ matchesRouter.post(
   validateRequest(simulateActionSchema, 'body'),
   controlSimulation,
 );
+
+matchesRouter.use('/:id/predictions', matchPredictionsRouter);
+matchesRouter.use('/:id/leaderboard', matchLeaderboardRouter);
