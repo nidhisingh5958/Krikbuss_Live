@@ -44,19 +44,16 @@ export type {
 export type { Prediction, PredictionBucket } from './types/prediction.js';
 export type { ChatMessage, ModerationStatus } from './types/chat.js';
 export type {
-  AiCommentaryGeneratedPayload,
-  BallRecordedPayload,
-  ChatMessageCreatedPayload,
-  ConnectionAckPayload,
-  MatchStatusChangedPayload,
-  PredictionResolvedPayload,
-  ReplayCompletePayload,
-  ServerErrorPayload,
-  WebSocketEvent,
+  ReadinessResponse,
   WebSocketEventEnvelope,
-  WebSocketEventMap,
-  WebSocketEventType,
-  WsClientMessage,
+  WsBallMessage,
+  WsClientInboundMessage,
+  WsConnectedMessage,
+  WsErrorMessage,
+  WsPongMessage,
+  WsReplayCompleteMessage,
+  WsServerMessage,
+  WsTicketResponse,
 } from './types/websocket.js';
 export type {
   ApiError,

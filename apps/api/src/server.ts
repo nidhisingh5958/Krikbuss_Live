@@ -5,13 +5,13 @@ import { logger } from './config/logger.js';
 import { connectDatabase, disconnectDatabase } from './infrastructure/prisma.js';
 import { connectRedis, disconnectRedis } from './infrastructure/redis.js';
 import { simulatorService } from './modules/simulator/simulator.service.js';
+import { webSocketGateway } from './realtime/websocket.server.js';
 
 const startServer = async (): Promise<void> => {
   const app = createApp();
   const server = http.createServer(app);
 
   // Connect infrastructure dependencies before accepting traffic.
-  // Log warnings in development if a dependency is temporarily offline so health returns 503.
   let dbReady = false;
   try {
     await connectDatabase();
@@ -32,6 +32,19 @@ const startServer = async (): Promise<void> => {
     logger.error(
       { err: error instanceof Error ? error.message : error },
       'Failed to connect to Redis during startup',
+    );
+    if (env.NODE_ENV === 'production') {
+      throw error;
+    }
+  }
+
+  // Attach WebSocket real-time gateway + Redis Pub/Sub fanout before starting simulator.
+  try {
+    await webSocketGateway.attach(server);
+  } catch (error) {
+    logger.error(
+      { err: error instanceof Error ? error.message : error },
+      'Failed to attach WebSocket gateway during startup',
     );
     if (env.NODE_ENV === 'production') {
       throw error;
@@ -74,6 +87,7 @@ const startServer = async (): Promise<void> => {
 
     try {
       await simulatorService.shutdownAll();
+      await webSocketGateway.close();
       await new Promise<void>((resolve, reject) => {
         server.close((error) => (error ? reject(error) : resolve()));
       });

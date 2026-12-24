@@ -77,6 +77,22 @@ export const envSchema = z
         return normalized && normalized.length > 0 ? normalized : 'balanced';
       })
       .pipe(z.enum(['balanced', 'high_scoring', 'bowling_friendly'])),
+    WS_HEARTBEAT_INTERVAL_MS: z.coerce
+      .number()
+      .int()
+      .min(500, 'WS_HEARTBEAT_INTERVAL_MS must be at least 500ms')
+      .max(120_000)
+      .default(30_000),
+    WS_CLIENT_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .min(1_000, 'WS_CLIENT_TIMEOUT_MS must be at least 1000ms')
+      .max(240_000)
+      .default(60_000),
+    WS_MAX_PAYLOAD_BYTES: z.coerce.number().int().min(1_024).max(1_048_576).default(65_536),
+    WS_MAX_BUFFERED_BYTES: z.coerce.number().int().min(16_384).max(16_777_216).default(1_048_576),
+    WS_MAX_CONNECTIONS_PER_IP: z.coerce.number().int().min(1).max(10_000).default(100),
+    WS_MAX_CONNECTIONS_PER_USER: z.coerce.number().int().min(1).max(1_000).default(20),
   })
   .superRefine((values, ctx) => {
     if (values.NODE_ENV === 'production' && values.JWT_SECRET.length < 32) {

@@ -4,10 +4,12 @@ import type {
   CurrentUserResponse,
   LoginRequest,
   SignupRequest,
+  WsTicketResponse,
 } from '@krikbuzz/shared';
 import { env } from '../../config/env.js';
 import { AUTH_COOKIE_NAME } from './auth.types.js';
 import { loginUser, logoutUser, signupUser } from './auth.service.js';
+import { issueWsTicket, WS_TICKET_TTL_SECONDS } from './ws-ticket.service.js';
 
 function setAuthCookie(res: Response, token: string, maxAgeMs: number): void {
   res.cookie(AUTH_COOKIE_NAME, token, {
@@ -94,4 +96,21 @@ export const adminCheck = async (
   res: Response<{ ok: true; role: string }>,
 ): Promise<void> => {
   res.status(200).json({ ok: true, role: req.user?.role ?? 'UNKNOWN' });
+};
+
+export const createWsTicket = async (
+  req: Request,
+  res: Response<WsTicketResponse>,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).end();
+      return;
+    }
+    const ticket = await issueWsTicket(req.user.id, req.user.role);
+    res.status(200).json({ ticket, expiresInSeconds: WS_TICKET_TTL_SECONDS });
+  } catch (error) {
+    next(error);
+  }
 };

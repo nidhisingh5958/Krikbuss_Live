@@ -35,6 +35,7 @@ export async function recordBall(
     cycleId: outcome.cycleId,
     seq: outcome.seq,
     ball: outcome.ball,
+    ballHistory: outcome.ballHistory,
     scorecard: outcome.scorecard,
   });
 

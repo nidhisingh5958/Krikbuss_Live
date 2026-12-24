@@ -6,7 +6,8 @@ Implemented phases:
 
 - **Part 1 (Foundation):** pnpm monorepo, shared TypeScript contracts, Docker Compose infrastructure, validated env config, Express API health endpoint, Next.js App Router shell.
 - **Part 2 (Auth, Authorization & Database):** Normalized PostgreSQL/Prisma schema, migrations, idempotent seeds, Argon2id hashing, HS256 JWT + HttpOnly cookie auth, Redis-backed logout revocation & rate limiting, live DB-checked RBAC, profile APIs, and functional `/login`, `/signup`, `/profile` pages.
-- **Part 3 (Cricket Engine & Live Simulator):** Pure mathematically accurate cricket scoring engine, atomic monotonic ball sequence persistence, infinite `MatchCycle` demo match (`id = "demo"`), distributed DB-locked simulator, internal `ball.created` event bus, matches/ball-history/admin-simulate APIs, and live polling match directory + scoreboard pages.
+- **Part 3 (Cricket Engine & Live Simulator):** Pure mathematically accurate cricket scoring engine, atomic monotonic ball sequence persistence, infinite `MatchCycle` demo match (`id = "demo"`), distributed DB-locked simulator, internal `ball.created` event bus, matches/ball-history/admin-simulate APIs, and live match directory + scoreboard pages.
+- **Part 4 (WebSocket Real-Time Infrastructure):** `ws` gateway at `/ws` with Redis Pub/Sub cross-instance fan-out, race-condition-proof sequence replay, short-lived WS tickets (`POST /api/auth/ws-ticket`), heartbeats, backpressure protection, `/api/health/ready` readiness endpoint, frontend `useMatchSocket` hook (no polling!), and 50-client load-test script.
 
 ## Documentation
 
@@ -17,6 +18,11 @@ Implemented phases:
 - [docs/scoring-rules.md](docs/scoring-rules.md) — legal/illegal deliveries, overs math, wickets & strike rotation
 - [docs/simulator.md](docs/simulator.md) — simulator config, probability model, match cycles & restart safety
 - [docs/api-matches.md](docs/api-matches.md) — `/api/matches` request/response examples
+- [docs/realtime-architecture.md](docs/realtime-architecture.md) — WebSocket + Redis Pub/Sub architecture
+- [docs/websocket-protocol.md](docs/websocket-protocol.md) — WS messages, auth tickets, origin & close codes
+- [docs/replay-and-reconnection.md](docs/replay-and-reconnection.md) — race-condition-proof replay & gap recovery
+- [docs/redis-pubsub.md](docs/redis-pubsub.md) — channel naming, refcounting & outage fallback
+- [docs/realtime-load-testing.md](docs/realtime-load-testing.md) — running the 50-client WS load test
 
 ## Quick Start
 

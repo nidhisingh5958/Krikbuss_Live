@@ -325,5 +325,6 @@ export interface BallCreatedEvent {
   cycleId: string;
   seq: number;
   ball: Ball;
+  ballHistory?: BallHistoryItem;
   scorecard: InningsScorecard;
 }

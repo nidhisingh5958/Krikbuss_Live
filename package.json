@@ -29,6 +29,7 @@
     "db:validate": "pnpm --filter @krikbuzz/api db:validate",
     "db:seed": "pnpm --filter @krikbuzz/api db:seed",
     "db:seed:admin": "pnpm --filter @krikbuzz/api db:seed:admin",
+    "loadtest:ws": "node apps/api/scripts/load-test-ws.mjs",
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down",
     "docker:ps": "docker compose ps",

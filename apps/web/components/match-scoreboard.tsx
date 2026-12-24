@@ -1,13 +1,46 @@
 'use client';
 
 import type { BallHistoryItem, InningsScorecard } from '@krikbuzz/shared';
-import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
-import { AlertCircle, ArrowLeft, Loader2, Radio } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Loader2, Radio, RefreshCw, WifiOff } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
+import { useMatchSocket } from '@/hooks/useMatchSocket';
 import { cn } from '@/lib/cn';
-import { fetchMatchDetail } from '@/services/matches';
+import type { MatchConnectionStatus } from '@/lib/match-socket-state';
+
+function connectionBadge(status: MatchConnectionStatus): {
+  label: string;
+  className: string;
+  pulse: boolean;
+} {
+  switch (status) {
+    case 'LIVE':
+      return {
+        label: 'LIVE',
+        className: 'border-pitch/50 bg-pitch-soft/60 text-pitch',
+        pulse: true,
+      };
+    case 'RECONNECTING':
+      return {
+        label: 'RECONNECTING',
+        className: 'border-amber-500/50 bg-amber-950/50 text-amber-300',
+        pulse: true,
+      };
+    case 'CONNECTING':
+      return {
+        label: 'CONNECTING',
+        className: 'border-border-strong bg-surface-elevated text-text-secondary',
+        pulse: false,
+      };
+    case 'OFFLINE':
+      return {
+        label: 'OFFLINE',
+        className: 'border-red-500/40 bg-red-950/40 text-red-300',
+        pulse: false,
+      };
+  }
+}
 
 function deliveryChip(ball: BallHistoryItem): { label: string; className: string } {
   if (ball.isWicket) {
@@ -193,15 +226,16 @@ function ScorecardTable({ scorecard }: { scorecard: InningsScorecard }) {
 
 export function MatchScoreboard({ matchId }: { matchId: string }) {
   const [selectedInnings, setSelectedInnings] = useState<number | null>(null);
+  const {
+    match: data,
+    status: socketStatus,
+    lastSeq,
+    isLoading,
+    error,
+    reconnect,
+  } = useMatchSocket(matchId);
 
-  const { data, isPending, isError, error, refetch } = useQuery({
-    queryKey: ['match-detail', matchId],
-    queryFn: () => fetchMatchDetail(matchId),
-    refetchInterval: 2000,
-    staleTime: 1000,
-  });
-
-  if (isPending) {
+  if (isLoading) {
     return (
       <div className="mx-auto flex max-w-6xl items-center justify-center px-4 py-20 text-sm text-text-secondary">
         <Loader2 className="mr-2 h-4 w-4 animate-spin text-pitch" strokeWidth={2} />
@@ -210,7 +244,7 @@ export function MatchScoreboard({ matchId }: { matchId: string }) {
     );
   }
 
-  if (isError || !data) {
+  if (error || !data) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16">
         <Link
@@ -225,14 +259,13 @@ export function MatchScoreboard({ matchId }: { matchId: string }) {
             <AlertCircle className="h-4 w-4" strokeWidth={1.75} />
             Match could not be loaded
           </div>
-          <p className="mt-2 text-red-200/80">
-            {error instanceof Error ? error.message : 'Unable to reach match API.'}
-          </p>
+          <p className="mt-2 text-red-200/80">{error ?? 'Unable to reach match API.'}</p>
           <button
             type="button"
-            onClick={() => void refetch()}
-            className="mt-4 rounded-md border border-red-400/40 px-3 py-1.5 text-xs font-medium hover:bg-red-900/30"
+            onClick={reconnect}
+            className="mt-4 inline-flex items-center gap-1.5 rounded-md border border-red-400/40 px-3 py-1.5 text-xs font-medium hover:bg-red-900/30"
           >
+            <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} />
             Retry
           </button>
         </div>
@@ -240,6 +273,7 @@ export function MatchScoreboard({ matchId }: { matchId: string }) {
     );
   }
 
+  const badge = connectionBadge(socketStatus);
   const activeScorecard =
     data.inningsScorecards.find((inn) => inn.inningsNumber === selectedInnings) ??
     data.currentScorecard;
@@ -276,14 +310,11 @@ export function MatchScoreboard({ matchId }: { matchId: string }) {
                       : 'border-border-strong bg-surface-elevated text-text-secondary',
                 )}
               >
-                {data.status === 'LIVE' ? (
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-pitch" />
-                ) : null}
                 {data.status}
               </span>
               <span className="font-mono text-xs text-text-muted">
                 {data.matchType} &middot; {data.maxOvers} overs &middot; Cycle #
-                {data.activeCycleNumber} &middot; Seq #{data.lastBallSeq}
+                {data.activeCycleNumber} &middot; Seq #{lastSeq}
               </span>
             </div>
             <h1 className="mt-2.5 text-2xl font-semibold tracking-tight text-text-primary sm:text-3xl">
@@ -292,15 +323,34 @@ export function MatchScoreboard({ matchId }: { matchId: string }) {
             <p className="mt-0.5 text-sm text-text-secondary">{data.venue}</p>
           </div>
 
-          <div className="inline-flex items-center gap-2 rounded-md border border-border-subtle bg-canvas px-3 py-1.5 font-mono text-xs text-text-secondary">
-            <Radio
+          <div className="flex items-center gap-2">
+            <span
               className={cn(
-                'h-3.5 w-3.5',
-                data.simulatorRunning ? 'text-pitch' : 'text-text-muted',
+                'inline-flex items-center gap-2 rounded-md border px-3 py-1.5 font-mono text-xs font-medium',
+                badge.className,
               )}
-              strokeWidth={1.75}
-            />
-            {data.simulatorRunning ? 'Auto-polling (2s)' : 'Manual / paused'}
+              aria-live="polite"
+            >
+              {socketStatus === 'OFFLINE' ? (
+                <WifiOff className="h-3.5 w-3.5" strokeWidth={1.75} />
+              ) : (
+                <Radio className="h-3.5 w-3.5" strokeWidth={1.75} />
+              )}
+              {badge.pulse ? (
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" />
+              ) : null}
+              {badge.label}
+            </span>
+            {socketStatus === 'OFFLINE' ? (
+              <button
+                type="button"
+                onClick={reconnect}
+                className="inline-flex items-center gap-1 rounded-md border border-border-strong bg-surface-elevated px-2.5 py-1.5 text-xs text-text-primary hover:bg-canvas"
+              >
+                <RefreshCw className="h-3 w-3" strokeWidth={1.75} />
+                Reconnect
+              </button>
+            ) : null}
           </div>
         </div>
 

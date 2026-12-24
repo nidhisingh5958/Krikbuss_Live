@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
-import type { HealthResponse } from '@krikbuzz/shared';
+import type { HealthResponse, ReadinessResponse } from '@krikbuzz/shared';
 import { logger } from '../../config/logger.js';
+import { webSocketGateway } from '../../realtime/websocket.server.js';
 import { getInternalHealthReport } from './health.service.js';
 
 export const getHealth = async (
@@ -21,6 +22,36 @@ export const getHealth = async (
     }
 
     res.status(200).json({ status: 'ok' });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getReadiness = async (
+  _req: Request,
+  res: Response<ReadinessResponse>,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const report = await getInternalHealthReport();
+    const wsStatus = webSocketGateway.getStatus();
+    const redisConnected = report.dependencies.redis.status === 'up' && wsStatus.redisConnected;
+    const isOk = report.status === 'ok' && wsStatus.ready;
+
+    res.status(isOk ? 200 : 503).json({
+      status: isOk ? 'ok' : 'degraded',
+      realtime: {
+        websocket: wsStatus.ready ? 'ready' : 'stopped',
+        redis: redisConnected ? 'connected' : 'disconnected',
+      },
+      metrics: {
+        activeConnections: wsStatus.metrics.activeConnections,
+        eventsPublished: wsStatus.metrics.eventsPublished,
+        eventsDelivered: wsStatus.metrics.eventsDelivered,
+        replaysCompleted: wsStatus.metrics.replaysCompleted,
+        slowClientDisconnects: wsStatus.metrics.slowClientDisconnects,
+      },
+    });
   } catch (error) {
     next(error);
   }

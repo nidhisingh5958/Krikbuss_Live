@@ -1,11 +1,75 @@
-import type { ChatMessage } from './chat.js';
-import type { Ball, Innings, MatchStatus } from './match.js';
-import type { PredictionBucket } from './prediction.js';
+import type { BallHistoryItem, InningsScorecard } from './match.js';
 
 /**
- * Envelope shared by every real-time event sent over WebSocket.
- * `sequence` is monotonically increasing per matchId (0 for global/system events)
- * to support gap detection and replay on client reconnection.
+ * Strongly typed WebSocket protocol messages for Part 4 real-time match feeds.
+ */
+export interface WsConnectedMessage {
+  type: 'connected';
+  matchId: string;
+  lastSeq: number;
+  serverTime: string;
+}
+
+export interface WsReplayCompleteMessage {
+  type: 'replay.complete';
+  matchId: string;
+  fromSeq: number;
+  toSeq: number;
+  count: number;
+  serverTime: string;
+}
+
+export interface WsBallMessage {
+  type: 'ball';
+  eventId: string;
+  matchId: string;
+  cycleId: string;
+  seq: number;
+  ball: BallHistoryItem;
+  scorecard: InningsScorecard | null;
+  replayed?: boolean;
+  serverTime: string;
+}
+
+export interface WsPongMessage {
+  type: 'pong';
+  serverTime: string;
+}
+
+export interface WsErrorMessage {
+  type: 'error';
+  code: string;
+  message: string;
+}
+
+export type WsServerMessage =
+  WsConnectedMessage | WsReplayCompleteMessage | WsBallMessage | WsPongMessage | WsErrorMessage;
+
+export type WsClientInboundMessage = { type: 'ping' };
+
+export interface WsTicketResponse {
+  ticket: string;
+  expiresInSeconds: number;
+}
+
+export interface ReadinessResponse {
+  status: 'ok' | 'degraded';
+  realtime: {
+    websocket: 'ready' | 'stopped';
+    redis: 'connected' | 'disconnected';
+  };
+  metrics?: {
+    activeConnections: number;
+    eventsPublished: number;
+    eventsDelivered: number;
+    replaysCompleted: number;
+    slowClientDisconnects: number;
+  };
+}
+
+/**
+ * Generic versioned event envelope retained for future Part 5–7 event families
+ * (predictions, chat, AI commentary).
  */
 export interface WebSocketEventEnvelope<TType extends string = string, TPayload = unknown> {
   eventId: string;
@@ -17,81 +81,3 @@ export interface WebSocketEventEnvelope<TType extends string = string, TPayload 
   source: 'api' | 'simulator' | 'ai-worker' | 'system';
   payload: TPayload;
 }
-
-export interface ConnectionAckPayload {
-  connectionId: string;
-  serverTime: string;
-  heartbeatIntervalMs: number;
-}
-
-export interface MatchStatusChangedPayload {
-  matchId: string;
-  previousStatus: MatchStatus;
-  status: MatchStatus;
-  endedAt: string | null;
-}
-
-export interface BallRecordedPayload {
-  ball: Ball;
-  innings: Pick<
-    Innings,
-    'id' | 'inningsNumber' | 'totalRuns' | 'totalWickets' | 'legalBalls' | 'extras'
-  >;
-}
-
-export interface ChatMessageCreatedPayload {
-  message: ChatMessage;
-}
-
-export interface PredictionResolvedPayload {
-  predictionId: string;
-  matchId: string;
-  actualBucket: PredictionBucket;
-  points: number;
-}
-
-export interface AiCommentaryGeneratedPayload {
-  matchId: string;
-  ballId: string;
-  ballSeq: number;
-  text: string;
-  provider: string;
-  generatedAt: string;
-  isAdvisoryOnly: true;
-}
-
-export interface ReplayCompletePayload {
-  matchId: string;
-  fromSequence: number;
-  toSequence: number;
-  replayedCount: number;
-}
-
-export interface ServerErrorPayload {
-  code: string;
-  message: string;
-}
-
-export interface WebSocketEventMap {
-  'system.connected': ConnectionAckPayload;
-  'system.pong': { serverTime: string };
-  'system.error': ServerErrorPayload;
-  'match.status_changed': MatchStatusChangedPayload;
-  'match.ball_recorded': BallRecordedPayload;
-  'match.replay_complete': ReplayCompletePayload;
-  'chat.message_created': ChatMessageCreatedPayload;
-  'prediction.resolved': PredictionResolvedPayload;
-  'ai.commentary_generated': AiCommentaryGeneratedPayload;
-}
-
-export type WebSocketEventType = keyof WebSocketEventMap;
-
-export type WebSocketEvent<TType extends WebSocketEventType = WebSocketEventType> =
-  TType extends WebSocketEventType
-    ? WebSocketEventEnvelope<TType, WebSocketEventMap[TType]>
-    : never;
-
-export type WsClientMessage =
-  | { type: 'ping' }
-  | { type: 'match.subscribe'; matchId: string; lastSequence?: number }
-  | { type: 'match.unsubscribe'; matchId: string };
