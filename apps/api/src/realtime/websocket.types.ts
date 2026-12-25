@@ -3,6 +3,8 @@ import type {
   InningsScorecard,
   UserRole,
   WsBallMessage,
+  WsChatDeletedEvent,
+  WsChatMessageEvent,
   WsConnectedMessage,
   WsErrorMessage,
   WsLeaderboardUpdatedMessage,
@@ -46,10 +48,14 @@ export type RedisMatchChannelPayload =
   | RedisBallBroadcastPayload
   | WsPredictionLockedMessage
   | WsPredictionOverScoredMessage
-  | WsLeaderboardUpdatedMessage;
+  | WsLeaderboardUpdatedMessage
+  | WsChatMessageEvent
+  | WsChatDeletedEvent;
 
 export type {
   WsBallMessage,
+  WsChatDeletedEvent,
+  WsChatMessageEvent,
   WsConnectedMessage,
   WsErrorMessage,
   WsLeaderboardUpdatedMessage,

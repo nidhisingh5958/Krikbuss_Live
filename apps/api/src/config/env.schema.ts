@@ -93,6 +93,11 @@ export const envSchema = z
     WS_MAX_BUFFERED_BYTES: z.coerce.number().int().min(16_384).max(16_777_216).default(1_048_576),
     WS_MAX_CONNECTIONS_PER_IP: z.coerce.number().int().min(1).max(10_000).default(100),
     WS_MAX_CONNECTIONS_PER_USER: z.coerce.number().int().min(1).max(1_000).default(20),
+    CHAT_MAX_MESSAGE_LENGTH: z.coerce.number().int().min(1).max(2_000).default(500),
+    CHAT_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(100).default(5),
+    CHAT_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().min(1).max(3_600).default(10),
+    MODERATION_TIMEOUT_MS: z.coerce.number().int().min(500).max(30_000).default(5_000),
+    MODERATION_MODEL: optionalString,
   })
   .superRefine((values, ctx) => {
     if (values.NODE_ENV === 'production' && values.JWT_SECRET.length < 32) {

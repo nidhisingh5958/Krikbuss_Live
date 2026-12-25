@@ -9,6 +9,7 @@ Implemented phases:
 - **Part 3 (Cricket Engine & Live Simulator):** Pure mathematically accurate cricket scoring engine, atomic monotonic ball sequence persistence, infinite `MatchCycle` demo match (`id = "demo"`), distributed DB-locked simulator, internal `ball.created` event bus, matches/ball-history/admin-simulate APIs, and live match directory + scoreboard pages.
 - **Part 4 (WebSocket Real-Time Infrastructure):** `ws` gateway at `/ws` with Redis Pub/Sub cross-instance fan-out, race-condition-proof sequence replay, short-lived WS tickets (`POST /api/auth/ws-ticket`), heartbeats, backpressure protection, `/api/health/ready` readiness endpoint, frontend `useMatchSocket` hook (no polling!), and 50-client load-test script.
 - **Part 5 (Predictions & Leaderboard):** Over-by-over run predictions (`0-5` / `6-10` / `11+`), transactional locking on delivery #1 (incl. wides/no-balls), idempotent scoring (`+10` / `+3` / `0`), Redis-cached competition-ranked match & global leaderboards, real-time WS prediction events, live `PredictionCard` on `/matches/[id]`, `/predictions` history page, and `/leaderboard` UI.
+- **Part 6 (Fan Chat & AI Moderation):** Real-time moderated fan chat reusing `/ws` & Redis Pub/Sub, atomic Redis Lua rate limiting (`5 msgs / 10s / user`), deterministic safety pre-checks + Gemini/Groq/OpenRouter `ModerationProvider` abstraction (strict fail-closed HTTP `503`), soft deletion with WS `chat.deleted`, `/fan-zone` room, live chat panel on `/matches/[id]`, and admin-only `/admin/moderation` view.
 
 ## Documentation
 
@@ -29,6 +30,11 @@ Implemented phases:
 - [docs/prediction-lifecycle.md](docs/prediction-lifecycle.md) — transactional locking & idempotency
 - [docs/leaderboard.md](docs/leaderboard.md) — competition ranking, tie-breaking & caching
 - [docs/prediction-events.md](docs/prediction-events.md) — WebSocket prediction events & recovery
+- [docs/chat-architecture.md](docs/chat-architecture.md) — moderated chat pipeline & privacy
+- [docs/chat-api.md](docs/chat-api.md) — chat & admin moderation endpoints
+- [docs/moderation-policy.md](docs/moderation-policy.md) — allowed vs rejected policy & fail-closed rules
+- [docs/moderation-provider.md](docs/moderation-provider.md) — Gemini/Groq/OpenRouter configuration
+- [docs/chat-realtime.md](docs/chat-realtime.md) — chat WS events & history recovery
 
 ## Quick Start
 

@@ -79,7 +79,37 @@ export const predictionHistoryQuerySchema = z.object({
   offset: z.coerce.number().int().min(0).default(0),
 });
 
-export const moderationStatusSchema = z.enum(['PENDING', 'APPROVED', 'REJECTED']);
+export const moderationStatusSchema = z.enum(['PENDING', 'APPROVED', 'REJECTED', 'DELETED']);
+
+export const moderationResultSchema = z.object({
+  allowed: z.boolean(),
+  category: z.string().max(80).optional(),
+  reason: z.string().max(255).optional(),
+  confidence: z.number().min(0).max(1).optional(),
+});
+
+export const sendChatMessageSchema = z
+  .object({
+    text: z
+      .string()
+      .transform((value) => value.trim())
+      .refine((value) => value.length >= 1, 'Message cannot be empty')
+      .refine((value) => value.length <= 500, 'Message must be 500 characters or fewer'),
+  })
+  .strict();
+
+export const chatHistoryQuerySchema = z.object({
+  cycleId: z.string().uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  before: z.string().uuid().optional(),
+});
+
+export const adminModerationQuerySchema = z.object({
+  matchId: z.string().trim().min(1).max(64).optional(),
+  status: moderationStatusSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
+});
 
 export const emailSchema = z
   .string()

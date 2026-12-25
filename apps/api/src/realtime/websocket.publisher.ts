@@ -3,6 +3,8 @@ import type { BallCreatedEvent, BallHistoryItem } from '@krikbuzz/shared';
 import { logger } from '../config/logger.js';
 import { prisma } from '../infrastructure/prisma.js';
 import { redisPublisher } from '../infrastructure/redis/redis.pub.js';
+import { chatEventBus } from '../modules/chat/chat.events.js';
+import type { ChatDomainEvent } from '../modules/chat/chat.types.js';
 import { toBallHistoryItem } from '../modules/cricket/cricket.repository.js';
 import { cricketEventBus } from '../modules/cricket/cricket.events.js';
 import { predictionEventBus } from '../modules/predictions/predictions.events.js';
@@ -24,6 +26,7 @@ export type LocalFallbackBroadcast = (payload: RedisMatchChannelPayload) => void
 export class WebSocketEventPublisher {
   private unsubscribeBallBus: (() => void) | null = null;
   private unsubscribePredictionBus: (() => void) | null = null;
+  private unsubscribeChatBus: (() => void) | null = null;
   private localFallback: LocalFallbackBroadcast | null = null;
 
   public start(localFallback: LocalFallbackBroadcast): void {
@@ -36,6 +39,10 @@ export class WebSocketEventPublisher {
 
     this.unsubscribePredictionBus = predictionEventBus.onEvent(async (event) => {
       await this.handlePredictionEvent(event);
+    });
+
+    this.unsubscribeChatBus = chatEventBus.onEvent(async (event) => {
+      await this.handleChatEvent(event);
     });
   }
 
@@ -140,6 +147,31 @@ export class WebSocketEventPublisher {
     });
   }
 
+  public async handleChatEvent(event: ChatDomainEvent): Promise<void> {
+    const nowIso = new Date().toISOString();
+
+    if (event.type === 'chat.message') {
+      await this.publishOrFallback(event.matchId, {
+        type: 'chat.message',
+        eventId: crypto.randomUUID(),
+        matchId: event.matchId,
+        cycleId: event.cycleId,
+        message: event.message,
+        serverTime: nowIso,
+      });
+      return;
+    }
+
+    await this.publishOrFallback(event.matchId, {
+      type: 'chat.deleted',
+      eventId: crypto.randomUUID(),
+      matchId: event.matchId,
+      cycleId: event.cycleId,
+      messageId: event.messageId,
+      serverTime: nowIso,
+    });
+  }
+
   public stop(): void {
     if (this.unsubscribeBallBus) {
       this.unsubscribeBallBus();
@@ -148,6 +180,10 @@ export class WebSocketEventPublisher {
     if (this.unsubscribePredictionBus) {
       this.unsubscribePredictionBus();
       this.unsubscribePredictionBus = null;
+    }
+    if (this.unsubscribeChatBus) {
+      this.unsubscribeChatBus();
+      this.unsubscribeChatBus = null;
     }
     this.localFallback = null;
   }

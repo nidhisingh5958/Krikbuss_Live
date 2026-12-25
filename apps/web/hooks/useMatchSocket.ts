@@ -1,6 +1,6 @@
 'use client';
 
-import type { MatchDetail, WsServerMessage } from '@krikbuzz/shared';
+import type { ChatMessageDto, MatchDetail, WsServerMessage } from '@krikbuzz/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { publicEnv } from '@/lib/env';
@@ -14,6 +14,11 @@ import { fetchMatchBalls, fetchMatchDetail } from '@/services/matches';
 
 const MAX_RECONNECT_ATTEMPTS = 8;
 
+export interface UseMatchSocketOptions {
+  onChatMessage?: (message: ChatMessageDto) => void;
+  onChatDeleted?: (messageId: string) => void;
+}
+
 export interface UseMatchSocketResult {
   match: MatchDetail | null;
   status: MatchConnectionStatus;
@@ -23,7 +28,10 @@ export interface UseMatchSocketResult {
   reconnect: () => void;
 }
 
-export function useMatchSocket(matchId: string): UseMatchSocketResult {
+export function useMatchSocket(
+  matchId: string,
+  options: UseMatchSocketOptions = {},
+): UseMatchSocketResult {
   const queryClient = useQueryClient();
   const [match, setMatch] = useState<MatchDetail | null>(null);
   const [status, setStatus] = useState<MatchConnectionStatus>('CONNECTING');
@@ -41,6 +49,13 @@ export function useMatchSocket(matchId: string): UseMatchSocketResult {
   const targetSeqRef = useRef<number>(0);
   const caughtUpRef = useRef<boolean>(false);
   const seenPredictionEventIdsRef = useRef<Set<string>>(new Set());
+  const onChatMessageRef = useRef(options.onChatMessage);
+  const onChatDeletedRef = useRef(options.onChatDeleted);
+
+  useEffect(() => {
+    onChatMessageRef.current = options.onChatMessage;
+    onChatDeletedRef.current = options.onChatDeleted;
+  }, [options.onChatMessage, options.onChatDeleted]);
 
   useEffect(() => {
     matchRef.current = match;
@@ -249,6 +264,22 @@ export function useMatchSocket(matchId: string): UseMatchSocketResult {
             seenPredictionEventIdsRef.current.add(msg.eventId);
             void queryClient.invalidateQueries({ queryKey: ['match-leaderboard', matchId] });
             void queryClient.invalidateQueries({ queryKey: ['global-leaderboard'] });
+            break;
+          }
+
+          case 'chat.message': {
+            if (seenPredictionEventIdsRef.current.has(msg.eventId)) return;
+            seenPredictionEventIdsRef.current.add(msg.eventId);
+            onChatMessageRef.current?.(msg.message);
+            void queryClient.invalidateQueries({ queryKey: ['match-chat', matchId] });
+            break;
+          }
+
+          case 'chat.deleted': {
+            if (seenPredictionEventIdsRef.current.has(msg.eventId)) return;
+            seenPredictionEventIdsRef.current.add(msg.eventId);
+            onChatDeletedRef.current?.(msg.messageId);
+            void queryClient.invalidateQueries({ queryKey: ['match-chat', matchId] });
             break;
           }
 

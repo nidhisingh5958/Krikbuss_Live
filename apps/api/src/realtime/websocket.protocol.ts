@@ -104,9 +104,41 @@ export const redisLeaderboardUpdatedSchema = z.object({
   updatedAt: z.string(),
 });
 
+export const redisChatMessageSchema = z.object({
+  type: z.literal('chat.message'),
+  eventId: z.string().min(1),
+  matchId: z.string().min(1),
+  cycleId: z.string().nullable(),
+  message: z.object({
+    id: z.string().min(1),
+    matchId: z.string().min(1),
+    cycleId: z.string().nullable(),
+    text: z.string().min(1),
+    user: z.object({
+      id: z.string().min(1),
+      name: z.string(),
+      avatarUrl: z.string().nullable(),
+      isVerified: z.boolean().optional(),
+    }),
+    createdAt: z.string(),
+  }),
+  serverTime: z.string(),
+});
+
+export const redisChatDeletedSchema = z.object({
+  type: z.literal('chat.deleted'),
+  eventId: z.string().min(1),
+  matchId: z.string().min(1),
+  cycleId: z.string().nullable(),
+  messageId: z.string().min(1),
+  serverTime: z.string(),
+});
+
 export const redisMatchEventSchema = z.union([
   redisBallBroadcastSchema,
   redisPredictionLockedSchema,
   redisPredictionOverScoredSchema,
   redisLeaderboardUpdatedSchema,
+  redisChatMessageSchema,
+  redisChatDeletedSchema,
 ]);

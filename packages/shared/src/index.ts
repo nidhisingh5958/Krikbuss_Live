@@ -55,11 +55,24 @@ export type {
   SubmitPredictionRequest,
   SubmitPredictionResponse,
 } from './types/prediction.js';
-export type { ChatMessage, ModerationStatus } from './types/chat.js';
+export type {
+  AdminModerationListResponse,
+  AdminModerationMessageDto,
+  ChatHistoryResponse,
+  ChatMessage,
+  ChatMessageAuthor,
+  ChatMessageDto,
+  DeleteChatMessageResponse,
+  ModerationStatus,
+  SendChatMessageRequest,
+  SendChatMessageResponse,
+} from './types/chat.js';
 export type {
   ReadinessResponse,
   WebSocketEventEnvelope,
   WsBallMessage,
+  WsChatDeletedEvent,
+  WsChatMessageEvent,
   WsClientInboundMessage,
   WsConnectedMessage,
   WsErrorMessage,
@@ -83,9 +96,11 @@ export type {
 } from './types/api.js';
 
 export {
+  adminModerationQuerySchema,
   avatarUrlSchema,
   ballExtraTypeSchema,
   ballsQuerySchema,
+  chatHistoryQuerySchema,
   chatMessageContentSchema,
   emailSchema,
   healthResponseSchema,
@@ -95,6 +110,7 @@ export {
   matchCycleStatusSchema,
   matchStatusSchema,
   matchTypeSchema,
+  moderationResultSchema,
   moderationStatusSchema,
   nameSchema,
   passwordSchema,
@@ -103,6 +119,7 @@ export {
   predictionBucketSchema,
   predictionHistoryQuerySchema,
   predictionStatusSchema,
+  sendChatMessageSchema,
   signupSchema,
   simulateActionSchema,
   submitPredictionSchema,

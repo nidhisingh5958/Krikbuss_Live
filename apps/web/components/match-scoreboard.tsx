@@ -1,13 +1,14 @@
 'use client';
 
-import type { BallHistoryItem, InningsScorecard } from '@krikbuzz/shared';
+import type { BallHistoryItem, ChatMessageDto, InningsScorecard } from '@krikbuzz/shared';
 import { motion } from 'framer-motion';
 import { AlertCircle, ArrowLeft, Loader2, Radio, RefreshCw, WifiOff } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useMatchSocket } from '@/hooks/useMatchSocket';
 import { cn } from '@/lib/cn';
 import type { MatchConnectionStatus } from '@/lib/match-socket-state';
+import { MatchChatPanel } from './match-chat-panel';
 import { PredictionCard } from './prediction-card';
 
 function connectionBadge(status: MatchConnectionStatus): {
@@ -227,6 +228,16 @@ function ScorecardTable({ scorecard }: { scorecard: InningsScorecard }) {
 
 export function MatchScoreboard({ matchId }: { matchId: string }) {
   const [selectedInnings, setSelectedInnings] = useState<number | null>(null);
+  const [incomingChat, setIncomingChat] = useState<ChatMessageDto | null>(null);
+  const [deletedChatId, setDeletedChatId] = useState<string | null>(null);
+
+  const handleChatMessage = useCallback((msg: ChatMessageDto) => {
+    setIncomingChat(msg);
+  }, []);
+  const handleChatDeleted = useCallback((id: string) => {
+    setDeletedChatId(id);
+  }, []);
+
   const {
     match: data,
     status: socketStatus,
@@ -234,7 +245,10 @@ export function MatchScoreboard({ matchId }: { matchId: string }) {
     isLoading,
     error,
     reconnect,
-  } = useMatchSocket(matchId);
+  } = useMatchSocket(matchId, {
+    onChatMessage: handleChatMessage,
+    onChatDeleted: handleChatDeleted,
+  });
 
   if (isLoading) {
     return (
@@ -508,9 +522,16 @@ export function MatchScoreboard({ matchId }: { matchId: string }) {
           {activeScorecard ? <ScorecardTable scorecard={activeScorecard} /> : null}
         </div>
 
-        {/* Prediction Card & Ball-by-Ball Timeline */}
+        {/* Prediction Card, Live Chat & Ball-by-Ball Timeline */}
         <aside className="space-y-6 lg:col-span-4">
           <PredictionCard matchId={matchId} />
+
+          <MatchChatPanel
+            matchId={matchId}
+            incomingMessage={incomingChat}
+            deletedMessageId={deletedChatId}
+            isConnected={socketStatus === 'LIVE'}
+          />
 
           <div className="rounded-lg border border-border-subtle bg-surface">
             <div className="flex items-center justify-between border-b border-border-subtle px-5 py-3.5">

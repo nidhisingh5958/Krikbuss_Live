@@ -90,6 +90,7 @@ enum ModerationStatus {
   PENDING
   APPROVED
   REJECTED
+  DELETED
 }
 
 // -----------------------------------------------------------------------------
@@ -213,10 +214,11 @@ model MatchCycle {
   createdAt      DateTime         @default(now()) @map("created_at")
   updatedAt      DateTime         @updatedAt @map("updated_at")
 
-  match   Match        @relation(fields: [matchId], references: [id], onDelete: Cascade)
-  innings Innings[]
-  balls   Ball[]
+  match       Match         @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  innings     Innings[]
+  balls       Ball[]
   predictions Prediction[]
+  chatMessages ChatMessage[]
 
   @@unique([matchId, cycleNumber])
   @@index([matchId, status])
@@ -351,19 +353,32 @@ model Prediction {
 }
 
 model ChatMessage {
-  id               String           @id @default(uuid()) @db.Uuid
-  userId           String           @map("user_id") @db.Uuid
-  matchId          String           @map("match_id") @db.VarChar(64)
-  text             String           @db.VarChar(500)
-  moderationStatus ModerationStatus @default(PENDING) @map("moderation_status")
-  createdAt        DateTime         @default(now()) @map("created_at")
+  id                   String           @id @default(uuid()) @db.Uuid
+  userId               String           @map("user_id") @db.Uuid
+  matchId              String           @map("match_id") @db.VarChar(64)
+  cycleId              String?          @map("cycle_id") @db.Uuid
+  text                 String           @db.VarChar(500)
+  moderationStatus     ModerationStatus @default(PENDING) @map("moderation_status")
+  moderationCategory   String?          @map("moderation_category") @db.VarChar(80)
+  moderationReason     String?          @map("moderation_reason") @db.VarChar(255)
+  moderationConfidence Float?           @map("moderation_confidence")
+  moderationProvider   String?          @map("moderation_provider") @db.VarChar(60)
+  moderatedAt          DateTime?        @map("moderated_at")
+  editedAt             DateTime?        @map("edited_at")
+  deletedAt            DateTime?        @map("deleted_at")
+  deletedByUserId      String?          @map("deleted_by_user_id") @db.Uuid
+  createdAt            DateTime         @default(now()) @map("created_at")
+  updatedAt            DateTime         @default(now()) @updatedAt @map("updated_at")
 
-  user  User  @relation(fields: [userId], references: [id], onDelete: Restrict)
-  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  user  User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  match Match       @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  cycle MatchCycle? @relation(fields: [cycleId], references: [id], onDelete: Restrict)
 
   @@index([matchId, createdAt])
-  @@index([userId])
-  @@index([moderationStatus])
+  @@index([matchId, cycleId, createdAt])
+  @@index([matchId, moderationStatus, createdAt])
+  @@index([userId, createdAt])
+  @@index([moderationStatus, createdAt])
   @@map("chat_messages")
 }
 

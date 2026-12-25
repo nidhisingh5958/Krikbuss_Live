@@ -9,6 +9,7 @@ import { errorHandler } from './middleware/errorHandler.js';
 import { notFoundMiddleware } from './middleware/notFound.js';
 import { requestIdMiddleware } from './middleware/requestId.js';
 import { authRouter } from './modules/auth/auth.routes.js';
+import { adminChatRouter } from './modules/chat/chat.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
 import { globalLeaderboardRouter } from './modules/leaderboard/leaderboard.routes.js';
 import { matchesRouter } from './modules/matches/matches.routes.js';
@@ -56,6 +57,7 @@ export const createApp = (): Express => {
   app.use('/api/users', usersRouter);
   app.use('/api/matches', matchesRouter);
   app.use('/api/leaderboard', globalLeaderboardRouter);
+  app.use('/api/admin/chat', adminChatRouter);
 
   app.use(notFoundMiddleware);
   app.use(errorHandler);

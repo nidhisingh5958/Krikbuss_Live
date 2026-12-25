@@ -1,3 +1,4 @@
+import type { ChatMessageDto } from './chat.js';
 import type { BallHistoryItem, InningsScorecard } from './match.js';
 import type { PredictionBucketLabel } from './prediction.js';
 
@@ -73,6 +74,24 @@ export interface WsLeaderboardUpdatedMessage {
   updatedAt: string;
 }
 
+export interface WsChatMessageEvent {
+  type: 'chat.message';
+  eventId: string;
+  matchId: string;
+  cycleId: string | null;
+  message: ChatMessageDto;
+  serverTime: string;
+}
+
+export interface WsChatDeletedEvent {
+  type: 'chat.deleted';
+  eventId: string;
+  matchId: string;
+  cycleId: string | null;
+  messageId: string;
+  serverTime: string;
+}
+
 export type WsServerMessage =
   | WsConnectedMessage
   | WsReplayCompleteMessage
@@ -80,6 +99,8 @@ export type WsServerMessage =
   | WsPredictionLockedMessage
   | WsPredictionOverScoredMessage
   | WsLeaderboardUpdatedMessage
+  | WsChatMessageEvent
+  | WsChatDeletedEvent
   | WsPongMessage
   | WsErrorMessage;
 
