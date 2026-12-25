@@ -1,13 +1,21 @@
 'use client';
 
-import type { BallHistoryItem, ChatMessageDto, InningsScorecard } from '@krikbuzz/shared';
+import type {
+  BallHistoryItem,
+  ChatMessageDto,
+  CommentaryStatus,
+  InningsScorecard,
+  WsCommentaryGeneratedEvent,
+} from '@krikbuzz/shared';
 import { motion } from 'framer-motion';
-import { AlertCircle, ArrowLeft, Loader2, Radio, RefreshCw, WifiOff } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Loader2, Radio, RefreshCw, Sparkles, WifiOff } from 'lucide-react';
 import Link from 'next/link';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useMatchSocket } from '@/hooks/useMatchSocket';
 import { cn } from '@/lib/cn';
 import type { MatchConnectionStatus } from '@/lib/match-socket-state';
+import { fetchMatchCommentary } from '@/services/ai';
+import { AskMatchPanel } from './ask-match-panel';
 import { MatchChatPanel } from './match-chat-panel';
 import { PredictionCard } from './prediction-card';
 
@@ -230,12 +238,31 @@ export function MatchScoreboard({ matchId }: { matchId: string }) {
   const [selectedInnings, setSelectedInnings] = useState<number | null>(null);
   const [incomingChat, setIncomingChat] = useState<ChatMessageDto | null>(null);
   const [deletedChatId, setDeletedChatId] = useState<string | null>(null);
+  const [aiCommentaries, setAiCommentaries] = useState<
+    Record<string, { id: string; content: string | null; status: CommentaryStatus }>
+  >({});
 
   const handleChatMessage = useCallback((msg: ChatMessageDto) => {
     setIncomingChat(msg);
   }, []);
   const handleChatDeleted = useCallback((id: string) => {
     setDeletedChatId(id);
+  }, []);
+  const handleCommentaryGenerated = useCallback((event: WsCommentaryGeneratedEvent) => {
+    setAiCommentaries((prev) => {
+      const existing = prev[event.ballId];
+      if (existing && existing.id === event.commentary.id && existing.status === 'GENERATED') {
+        return prev;
+      }
+      return {
+        ...prev,
+        [event.ballId]: {
+          id: event.commentary.id,
+          content: event.commentary.content,
+          status: 'GENERATED',
+        },
+      };
+    });
   }, []);
 
   const {
@@ -248,7 +275,39 @@ export function MatchScoreboard({ matchId }: { matchId: string }) {
   } = useMatchSocket(matchId, {
     onChatMessage: handleChatMessage,
     onChatDeleted: handleChatDeleted,
+    onCommentaryGenerated: handleCommentaryGenerated,
   });
+
+  const activeCycleId = data?.currentCycle?.id;
+
+  // Hydrate persisted AI commentary history on mount, cycle change, or WS reconnect.
+  useEffect(() => {
+    if (!activeCycleId || (socketStatus !== 'LIVE' && socketStatus !== 'CONNECTING')) {
+      return;
+    }
+    let cancelled = false;
+    void fetchMatchCommentary(matchId, { cycleId: activeCycleId, limit: 100 })
+      .then((res) => {
+        if (cancelled) return;
+        setAiCommentaries((prev) => {
+          const next = { ...prev };
+          for (const item of res.commentaries) {
+            next[item.ballId] = {
+              id: item.id,
+              content: item.content,
+              status: item.status,
+            };
+          }
+          return next;
+        });
+      })
+      .catch(() => {
+        // Non-blocking: scoreboard and deterministic delivery lines keep working.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [matchId, activeCycleId, socketStatus]);
 
   if (isLoading) {
     return (
@@ -522,9 +581,11 @@ export function MatchScoreboard({ matchId }: { matchId: string }) {
           {activeScorecard ? <ScorecardTable scorecard={activeScorecard} /> : null}
         </div>
 
-        {/* Prediction Card, Live Chat & Ball-by-Ball Timeline */}
+        {/* Prediction Card, Ask the Match, Live Chat & Ball-by-Ball Timeline */}
         <aside className="space-y-6 lg:col-span-4">
           <PredictionCard matchId={matchId} />
+
+          <AskMatchPanel matchId={matchId} cycleId={activeCycleId} />
 
           <MatchChatPanel
             matchId={matchId}
@@ -547,6 +608,7 @@ export function MatchScoreboard({ matchId }: { matchId: string }) {
               <ul className="divide-y divide-border-subtle/70">
                 {recentReversed.map((ball) => {
                   const chip = deliveryChip(ball);
+                  const aiEntry = aiCommentaries[ball.id];
                   return (
                     <li key={ball.id} className="flex items-start gap-3 px-5 py-3.5">
                       <span
@@ -568,6 +630,19 @@ export function MatchScoreboard({ matchId }: { matchId: string }) {
                           {ball.commentary ??
                             `${ball.bowler.name} to ${ball.batter.name}, ${ball.totalRuns} run${ball.totalRuns === 1 ? '' : 's'}.`}
                         </p>
+                        {aiEntry?.status === 'GENERATED' && aiEntry.content ? (
+                          <p className="mt-1.5 flex items-start gap-1.5 rounded border border-pitch/25 bg-pitch-soft/15 px-2 py-1 text-[11px] leading-relaxed text-text-primary">
+                            <Sparkles
+                              className="mt-0.5 h-3 w-3 shrink-0 text-pitch"
+                              strokeWidth={1.75}
+                            />
+                            <span>{aiEntry.content}</span>
+                          </p>
+                        ) : aiEntry?.status === 'PENDING' ? (
+                          <p className="mt-1 font-mono text-[10px] text-text-muted">
+                            AI commentary pending...
+                          </p>
+                        ) : null}
                       </div>
                     </li>
                   );

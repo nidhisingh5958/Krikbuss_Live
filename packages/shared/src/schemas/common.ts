@@ -111,6 +111,39 @@ export const adminModerationQuerySchema = z.object({
   offset: z.coerce.number().int().min(0).default(0),
 });
 
+export const commentaryStatusSchema = z.enum(['PENDING', 'GENERATED', 'FAILED']);
+
+export const commentaryQuerySchema = z.object({
+  cycleId: z.string().uuid().optional(),
+  sinceSeq: z.coerce.number().int().min(0).default(0),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+});
+
+export const askMatchRequestSchema = z
+  .object({
+    question: z
+      .string()
+      .transform((value) => value.trim())
+      .refine((value) => value.length >= 2, 'Question must be at least 2 characters')
+      .refine((value) => value.length <= 500, 'Question must be 500 characters or fewer'),
+    cycleId: z.string().uuid().optional(),
+  })
+  .strict();
+
+export const aiCommentaryOutputSchema = z.object({
+  commentary: z
+    .string()
+    .transform((value) => value.trim())
+    .refine((value) => value.length >= 4 && value.length <= 500, 'Invalid commentary length'),
+});
+
+export const askMatchOutputSchema = z.object({
+  answer: z
+    .string()
+    .transform((value) => value.trim())
+    .refine((value) => value.length >= 2 && value.length <= 1500, 'Invalid answer length'),
+});
+
 export const emailSchema = z
   .string()
   .trim()

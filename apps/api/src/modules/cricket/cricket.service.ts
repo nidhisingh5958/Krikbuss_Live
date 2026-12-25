@@ -9,6 +9,8 @@ import { prisma } from '../../infrastructure/prisma.js';
 import { AppError } from '../../utils/AppError.js';
 import { computeInningsScorecard, computeRunRate, formatOvers } from './cricket.engine.js';
 import { cricketEventBus } from './cricket.events.js';
+import { enqueueCommentaryJob } from '../ai/commentary/commentary.queue.js';
+import { generateInningsSummaryAsync } from '../ai/summaries/innings-summary.service.js';
 import { invalidateLeaderboardCache } from '../leaderboard/leaderboard.service.js';
 import { predictionEventBus } from '../predictions/predictions.events.js';
 import {
@@ -67,6 +69,21 @@ export async function recordBall(
       type: 'leaderboard.updated',
       matchId: outcome.matchId,
       cycleId: outcome.cycleId,
+    });
+  }
+
+  // 4. Fire-and-forget async AI commentary enqueue (NEVER blocks ball persistence or WS delivery).
+  void enqueueCommentaryJob({
+    ballId: outcome.ball.id,
+    matchId: outcome.matchId,
+    cycleId: outcome.cycleId,
+    ballSeq: outcome.seq,
+  });
+
+  // 5. Fire-and-forget optional AI innings summary on innings completion.
+  if (outcome.isInningsComplete) {
+    void generateInningsSummaryAsync(outcome.ball.inningsId).catch(() => {
+      // Isolated: never affects completed innings state.
     });
   }
 

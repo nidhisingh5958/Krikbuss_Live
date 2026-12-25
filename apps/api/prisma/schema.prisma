@@ -93,6 +93,12 @@ enum ModerationStatus {
   DELETED
 }
 
+enum CommentaryStatus {
+  PENDING
+  GENERATED
+  FAILED
+}
+
 // -----------------------------------------------------------------------------
 // Users & Identity
 // -----------------------------------------------------------------------------
@@ -191,8 +197,10 @@ model Match {
   innings      Innings[]
   balls        Ball[]
   predictions  Prediction[]
-  chatMessages ChatMessage[]
-  simulatorLock SimulatorLock?
+  chatMessages     ChatMessage[]
+  commentaries     Commentary[]
+  inningsSummaries InningsSummary[]
+  simulatorLock    SimulatorLock?
 
   @@index([status])
   @@index([matchType])
@@ -214,11 +222,13 @@ model MatchCycle {
   createdAt      DateTime         @default(now()) @map("created_at")
   updatedAt      DateTime         @updatedAt @map("updated_at")
 
-  match       Match         @relation(fields: [matchId], references: [id], onDelete: Cascade)
-  innings     Innings[]
-  balls       Ball[]
-  predictions Prediction[]
-  chatMessages ChatMessage[]
+  match            Match            @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  innings          Innings[]
+  balls            Ball[]
+  predictions      Prediction[]
+  chatMessages     ChatMessage[]
+  commentaries     Commentary[]
+  inningsSummaries InningsSummary[]
 
   @@unique([matchId, cycleNumber])
   @@index([matchId, status])
@@ -246,10 +256,12 @@ model Innings {
 
   match       Match        @relation(fields: [matchId], references: [id], onDelete: Cascade)
   cycle       MatchCycle?  @relation(fields: [cycleId], references: [id], onDelete: Cascade)
-  battingTeam Team         @relation("InningsBattingTeam", fields: [battingTeamId], references: [id], onDelete: Restrict)
-  bowlingTeam Team         @relation("InningsBowlingTeam", fields: [bowlingTeamId], references: [id], onDelete: Restrict)
-  balls       Ball[]
-  predictions Prediction[]
+  battingTeam  Team            @relation("InningsBattingTeam", fields: [battingTeamId], references: [id], onDelete: Restrict)
+  bowlingTeam  Team            @relation("InningsBowlingTeam", fields: [bowlingTeamId], references: [id], onDelete: Restrict)
+  balls        Ball[]
+  predictions  Prediction[]
+  commentaries Commentary[]
+  summary      InningsSummary?
 
   @@unique([cycleId, inningsNumber])
   @@index([matchId, inningsNumber])
@@ -383,14 +395,55 @@ model ChatMessage {
 }
 
 model Commentary {
-  id          String   @id @default(uuid()) @db.Uuid
-  ballId      String   @unique @map("ball_id") @db.Uuid
-  text        String
-  provider    String   @db.VarChar(60)
-  generatedAt DateTime @map("generated_at")
-  createdAt   DateTime @default(now()) @map("created_at")
+  id          String           @id @default(uuid()) @db.Uuid
+  matchId     String           @map("match_id") @db.VarChar(64)
+  cycleId     String?          @map("cycle_id") @db.Uuid
+  inningsId   String           @map("innings_id") @db.Uuid
+  ballId      String           @unique @map("ball_id") @db.Uuid
+  ballSeq     Int              @map("ball_seq")
+  text        String           @default("")
+  content     String?
+  status      CommentaryStatus @default(PENDING)
+  provider    String?          @db.VarChar(60)
+  model       String?          @db.VarChar(120)
+  retryCount  Int              @default(0) @map("retry_count")
+  lastError   String?          @map("last_error") @db.VarChar(255)
+  generatedAt DateTime?        @map("generated_at")
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @default(now()) @updatedAt @map("updated_at")
 
-  ball Ball @relation(fields: [ballId], references: [id], onDelete: Cascade)
+  match   Match       @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  cycle   MatchCycle? @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  innings Innings     @relation(fields: [inningsId], references: [id], onDelete: Cascade)
+  ball    Ball        @relation(fields: [ballId], references: [id], onDelete: Cascade)
 
+  @@index([matchId, cycleId, ballSeq])
+  @@index([inningsId, ballSeq])
+  @@index([status, updatedAt])
   @@map("commentaries")
+}
+
+model InningsSummary {
+  id            String           @id @default(uuid()) @db.Uuid
+  matchId       String           @map("match_id") @db.VarChar(64)
+  cycleId       String?          @map("cycle_id") @db.Uuid
+  inningsId     String           @unique @map("innings_id") @db.Uuid
+  inningsNumber Int              @map("innings_number")
+  content       String?
+  status        CommentaryStatus @default(PENDING)
+  provider      String?          @db.VarChar(60)
+  model         String?          @db.VarChar(120)
+  retryCount    Int              @default(0) @map("retry_count")
+  lastError     String?          @map("last_error") @db.VarChar(255)
+  generatedAt   DateTime?        @map("generated_at")
+  createdAt     DateTime         @default(now()) @map("created_at")
+  updatedAt     DateTime         @default(now()) @updatedAt @map("updated_at")
+
+  match   Match       @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  cycle   MatchCycle? @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  innings Innings     @relation(fields: [inningsId], references: [id], onDelete: Cascade)
+
+  @@index([matchId, cycleId, inningsNumber])
+  @@index([status, updatedAt])
+  @@map("innings_summaries")
 }

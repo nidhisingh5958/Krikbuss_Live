@@ -15,6 +15,7 @@ import type {
 } from '@krikbuzz/shared';
 import { prisma } from '../../infrastructure/prisma.js';
 import { AppError } from '../../utils/AppError.js';
+import { createPendingCommentaryTx } from '../ai/commentary/commentary.service.js';
 import { lockPredictionsForOverTx } from '../predictions/predictions.locking.js';
 import {
   cancelUnstartedPredictionsTx,
@@ -518,6 +519,16 @@ export async function recordBallTransaction(
       if (applied.isInningsComplete) {
         await cancelUnstartedPredictionsTx(tx, currentInnings.id);
       }
+
+      // Transactional outbox: create durable PENDING commentary record with the ball.
+      // Never blocks scoring or WebSocket ball delivery.
+      await createPendingCommentaryTx(tx, {
+        matchId: match.id,
+        cycleId: cycle.id,
+        inningsId: currentInnings.id,
+        ballId: createdBall.id,
+        ballSeq: nextSeq,
+      });
 
       return {
         matchId: match.id,

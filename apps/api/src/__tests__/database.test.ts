@@ -191,8 +191,12 @@ describe('Database constraints and relationships', () => {
 
     await prisma.commentary.create({
       data: {
+        matchId: match.id,
+        inningsId: innings.id,
         ballId: ball.id,
+        ballSeq: ball.seq,
         text: 'Driven through the covers for four.',
+        content: 'Driven through the covers for four.',
         provider: 'gemini',
         generatedAt: new Date(),
       },
@@ -201,7 +205,10 @@ describe('Database constraints and relationships', () => {
     await expect(
       prisma.commentary.create({
         data: {
+          matchId: match.id,
+          inningsId: innings.id,
           ballId: ball.id,
+          ballSeq: ball.seq,
           text: 'Duplicate active commentary.',
           provider: 'groq',
           generatedAt: new Date(),
@@ -243,8 +250,12 @@ describe('Database constraints and relationships', () => {
     });
     await prisma.commentary.create({
       data: {
+        matchId: match.id,
+        inningsId: innings.id,
         ballId: ball.id,
+        ballSeq: ball.seq,
         text: 'Launched over long-on!',
+        content: 'Launched over long-on!',
         provider: 'gemini',
         generatedAt: new Date(),
       },

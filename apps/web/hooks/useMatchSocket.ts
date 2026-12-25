@@ -1,6 +1,11 @@
 'use client';
 
-import type { ChatMessageDto, MatchDetail, WsServerMessage } from '@krikbuzz/shared';
+import type {
+  ChatMessageDto,
+  MatchDetail,
+  WsCommentaryGeneratedEvent,
+  WsServerMessage,
+} from '@krikbuzz/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { publicEnv } from '@/lib/env';
@@ -17,6 +22,7 @@ const MAX_RECONNECT_ATTEMPTS = 8;
 export interface UseMatchSocketOptions {
   onChatMessage?: (message: ChatMessageDto) => void;
   onChatDeleted?: (messageId: string) => void;
+  onCommentaryGenerated?: (event: WsCommentaryGeneratedEvent) => void;
 }
 
 export interface UseMatchSocketResult {
@@ -51,11 +57,13 @@ export function useMatchSocket(
   const seenPredictionEventIdsRef = useRef<Set<string>>(new Set());
   const onChatMessageRef = useRef(options.onChatMessage);
   const onChatDeletedRef = useRef(options.onChatDeleted);
+  const onCommentaryGeneratedRef = useRef(options.onCommentaryGenerated);
 
   useEffect(() => {
     onChatMessageRef.current = options.onChatMessage;
     onChatDeletedRef.current = options.onChatDeleted;
-  }, [options.onChatMessage, options.onChatDeleted]);
+    onCommentaryGeneratedRef.current = options.onCommentaryGenerated;
+  }, [options.onChatMessage, options.onChatDeleted, options.onCommentaryGenerated]);
 
   useEffect(() => {
     matchRef.current = match;
@@ -280,6 +288,13 @@ export function useMatchSocket(
             seenPredictionEventIdsRef.current.add(msg.eventId);
             onChatDeletedRef.current?.(msg.messageId);
             void queryClient.invalidateQueries({ queryKey: ['match-chat', matchId] });
+            break;
+          }
+
+          case 'commentary.generated': {
+            if (seenPredictionEventIdsRef.current.has(msg.eventId)) return;
+            seenPredictionEventIdsRef.current.add(msg.eventId);
+            onCommentaryGeneratedRef.current?.(msg);
             break;
           }
 

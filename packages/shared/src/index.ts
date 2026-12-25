@@ -68,12 +68,22 @@ export type {
   SendChatMessageResponse,
 } from './types/chat.js';
 export type {
+  AskMatchRequest,
+  AskMatchResponse,
+  BallCommentaryResponse,
+  CommentaryDto,
+  CommentaryListResponse,
+  CommentaryStatus,
+  InningsSummaryDto,
+} from './types/ai.js';
+export type {
   ReadinessResponse,
   WebSocketEventEnvelope,
   WsBallMessage,
   WsChatDeletedEvent,
   WsChatMessageEvent,
   WsClientInboundMessage,
+  WsCommentaryGeneratedEvent,
   WsConnectedMessage,
   WsErrorMessage,
   WsLeaderboardUpdatedMessage,
@@ -97,11 +107,16 @@ export type {
 
 export {
   adminModerationQuerySchema,
+  aiCommentaryOutputSchema,
+  askMatchOutputSchema,
+  askMatchRequestSchema,
   avatarUrlSchema,
   ballExtraTypeSchema,
   ballsQuerySchema,
   chatHistoryQuerySchema,
   chatMessageContentSchema,
+  commentaryQuerySchema,
+  commentaryStatusSchema,
   emailSchema,
   healthResponseSchema,
   inningsStatusSchema,

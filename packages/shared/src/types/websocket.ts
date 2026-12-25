@@ -92,6 +92,23 @@ export interface WsChatDeletedEvent {
   serverTime: string;
 }
 
+export interface WsCommentaryGeneratedEvent {
+  type: 'commentary.generated';
+  eventId: string;
+  matchId: string;
+  cycleId: string | null;
+  ballId: string;
+  ballSeq: number;
+  commentary: {
+    id: string;
+    content: string;
+    provider?: string | null;
+    model?: string | null;
+    generatedAt?: string | null;
+  };
+  serverTime: string;
+}
+
 export type WsServerMessage =
   | WsConnectedMessage
   | WsReplayCompleteMessage
@@ -101,6 +118,7 @@ export type WsServerMessage =
   | WsLeaderboardUpdatedMessage
   | WsChatMessageEvent
   | WsChatDeletedEvent
+  | WsCommentaryGeneratedEvent
   | WsPongMessage
   | WsErrorMessage;
 
@@ -123,6 +141,14 @@ export interface ReadinessResponse {
     eventsDelivered: number;
     replaysCompleted: number;
     slowClientDisconnects: number;
+  };
+  ai?: {
+    commentaryGenerated: number;
+    commentaryFailed: number;
+    commentaryRetries: number;
+    askRequests: number;
+    askErrors: number;
+    workerRunning: boolean;
   };
 }
 

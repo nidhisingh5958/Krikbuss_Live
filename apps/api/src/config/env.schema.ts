@@ -98,6 +98,23 @@ export const envSchema = z
     CHAT_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().min(1).max(3_600).default(10),
     MODERATION_TIMEOUT_MS: z.coerce.number().int().min(500).max(30_000).default(5_000),
     MODERATION_MODEL: optionalString,
+    AI_TIMEOUT_MS: z.coerce.number().int().min(500).max(60_000).default(8_000),
+    AI_COMMENTARY_MODEL: optionalString,
+    AI_ASK_MODEL: optionalString,
+    AI_COMMENTARY_CONCURRENCY: z.coerce.number().int().min(1).max(20).default(2),
+    AI_COMMENTARY_MAX_RETRIES: z.coerce.number().int().min(1).max(10).default(3),
+    AI_WORKER_ENABLED: z
+      .string()
+      .optional()
+      .transform((value) => {
+        if (value === undefined || value.trim() === '') {
+          return undefined;
+        }
+        return value.trim().toLowerCase() === 'true';
+      }),
+    ASK_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(100).default(10),
+    ASK_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().min(1).max(3_600).default(60),
+    ASK_MAX_QUESTION_LENGTH: z.coerce.number().int().min(10).max(1_000).default(300),
   })
   .superRefine((values, ctx) => {
     if (values.NODE_ENV === 'production' && values.JWT_SECRET.length < 32) {

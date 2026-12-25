@@ -3,6 +3,7 @@ import type { BallCreatedEvent, BallHistoryItem } from '@krikbuzz/shared';
 import { logger } from '../config/logger.js';
 import { prisma } from '../infrastructure/prisma.js';
 import { redisPublisher } from '../infrastructure/redis/redis.pub.js';
+import { aiEventBus, type AiDomainEvent } from '../modules/ai/ai.events.js';
 import { chatEventBus } from '../modules/chat/chat.events.js';
 import type { ChatDomainEvent } from '../modules/chat/chat.types.js';
 import { toBallHistoryItem } from '../modules/cricket/cricket.repository.js';
@@ -27,6 +28,7 @@ export class WebSocketEventPublisher {
   private unsubscribeBallBus: (() => void) | null = null;
   private unsubscribePredictionBus: (() => void) | null = null;
   private unsubscribeChatBus: (() => void) | null = null;
+  private unsubscribeAiBus: (() => void) | null = null;
   private localFallback: LocalFallbackBroadcast | null = null;
 
   public start(localFallback: LocalFallbackBroadcast): void {
@@ -43,6 +45,10 @@ export class WebSocketEventPublisher {
 
     this.unsubscribeChatBus = chatEventBus.onEvent(async (event) => {
       await this.handleChatEvent(event);
+    });
+
+    this.unsubscribeAiBus = aiEventBus.onEvent(async (event) => {
+      await this.handleAiEvent(event);
     });
   }
 
@@ -172,6 +178,27 @@ export class WebSocketEventPublisher {
     });
   }
 
+  public async handleAiEvent(event: AiDomainEvent): Promise<void> {
+    if (event.type === 'commentary.generated') {
+      await this.publishOrFallback(event.matchId, {
+        type: 'commentary.generated',
+        eventId: crypto.randomUUID(),
+        matchId: event.matchId,
+        cycleId: event.cycleId,
+        ballId: event.ballId,
+        ballSeq: event.ballSeq,
+        commentary: {
+          id: event.commentary.id,
+          content: event.commentary.content,
+          provider: event.commentary.provider,
+          model: event.commentary.model,
+          generatedAt: event.commentary.generatedAt,
+        },
+        serverTime: new Date().toISOString(),
+      });
+    }
+  }
+
   public stop(): void {
     if (this.unsubscribeBallBus) {
       this.unsubscribeBallBus();
@@ -184,6 +211,10 @@ export class WebSocketEventPublisher {
     if (this.unsubscribeChatBus) {
       this.unsubscribeChatBus();
       this.unsubscribeChatBus = null;
+    }
+    if (this.unsubscribeAiBus) {
+      this.unsubscribeAiBus();
+      this.unsubscribeAiBus = null;
     }
     this.localFallback = null;
   }

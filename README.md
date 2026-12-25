@@ -10,6 +10,7 @@ Implemented phases:
 - **Part 4 (WebSocket Real-Time Infrastructure):** `ws` gateway at `/ws` with Redis Pub/Sub cross-instance fan-out, race-condition-proof sequence replay, short-lived WS tickets (`POST /api/auth/ws-ticket`), heartbeats, backpressure protection, `/api/health/ready` readiness endpoint, frontend `useMatchSocket` hook (no polling!), and 50-client load-test script.
 - **Part 5 (Predictions & Leaderboard):** Over-by-over run predictions (`0-5` / `6-10` / `11+`), transactional locking on delivery #1 (incl. wides/no-balls), idempotent scoring (`+10` / `+3` / `0`), Redis-cached competition-ranked match & global leaderboards, real-time WS prediction events, live `PredictionCard` on `/matches/[id]`, `/predictions` history page, and `/leaderboard` UI.
 - **Part 6 (Fan Chat & AI Moderation):** Real-time moderated fan chat reusing `/ws` & Redis Pub/Sub, atomic Redis Lua rate limiting (`5 msgs / 10s / user`), deterministic safety pre-checks + Gemini/Groq/OpenRouter `ModerationProvider` abstraction (strict fail-closed HTTP `503`), soft deletion with WS `chat.deleted`, `/fan-zone` room, live chat panel on `/matches/[id]`, and admin-only `/admin/moderation` view.
+- **Part 7 (AI Commentary & Ask the Match):** Provider-independent Gemini/Groq/OpenRouter AI layer, transactional `Commentary` outbox (`PENDING` -> `GENERATED` | `FAILED`) + BullMQ Redis worker with idempotency, retries/backoff & outbox sweeper, post-commit WS `commentary.generated` events (separate from ball `seq`), commentary history/recovery REST APIs, grounded & rate-limited `POST /api/matches/:id/ask` with prompt-injection defense and zero fabricated fallbacks, optional async `InningsSummary`, live AI commentary in ball-by-ball timeline, and interactive `AskMatchPanel` on `/matches/[id]`.
 
 ## Documentation
 
@@ -35,6 +36,7 @@ Implemented phases:
 - [docs/moderation-policy.md](docs/moderation-policy.md) — allowed vs rejected policy & fail-closed rules
 - [docs/moderation-provider.md](docs/moderation-provider.md) — Gemini/Groq/OpenRouter configuration
 - [docs/chat-realtime.md](docs/chat-realtime.md) — chat WS events & history recovery
+- [docs/ai-features.md](docs/ai-features.md) — AI provider layer, commentary queue/worker, Ask the Match grounding & security
 
 ## Quick Start
 

@@ -4,6 +4,7 @@ import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { connectDatabase, disconnectDatabase } from './infrastructure/prisma.js';
 import { connectRedis, disconnectRedis } from './infrastructure/redis.js';
+import { commentaryWorker } from './modules/ai/commentary/commentary.worker.js';
 import { simulatorService } from './modules/simulator/simulator.service.js';
 import { webSocketGateway } from './realtime/websocket.server.js';
 
@@ -60,6 +61,14 @@ const startServer = async (): Promise<void> => {
 
   if (dbReady) {
     try {
+      commentaryWorker.start();
+    } catch (error) {
+      logger.error(
+        { err: error instanceof Error ? error.message : error },
+        'Failed to start AI commentary worker during startup',
+      );
+    }
+    try {
       await simulatorService.startDemoIfEnabled();
     } catch (error) {
       logger.error(
@@ -87,6 +96,7 @@ const startServer = async (): Promise<void> => {
 
     try {
       await simulatorService.shutdownAll();
+      await commentaryWorker.stop();
       await webSocketGateway.close();
       await new Promise<void>((resolve, reject) => {
         server.close((error) => (error ? reject(error) : resolve()));

@@ -5,6 +5,7 @@ import type {
   WsBallMessage,
   WsChatDeletedEvent,
   WsChatMessageEvent,
+  WsCommentaryGeneratedEvent,
   WsConnectedMessage,
   WsErrorMessage,
   WsLeaderboardUpdatedMessage,
@@ -50,12 +51,14 @@ export type RedisMatchChannelPayload =
   | WsPredictionOverScoredMessage
   | WsLeaderboardUpdatedMessage
   | WsChatMessageEvent
-  | WsChatDeletedEvent;
+  | WsChatDeletedEvent
+  | WsCommentaryGeneratedEvent;
 
 export type {
   WsBallMessage,
   WsChatDeletedEvent,
   WsChatMessageEvent,
+  WsCommentaryGeneratedEvent,
   WsConnectedMessage,
   WsErrorMessage,
   WsLeaderboardUpdatedMessage,

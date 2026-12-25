@@ -134,6 +134,23 @@ export const redisChatDeletedSchema = z.object({
   serverTime: z.string(),
 });
 
+export const redisCommentaryGeneratedSchema = z.object({
+  type: z.literal('commentary.generated'),
+  eventId: z.string().min(1),
+  matchId: z.string().min(1),
+  cycleId: z.string().nullable(),
+  ballId: z.string().min(1),
+  ballSeq: z.number().int().positive(),
+  commentary: z.object({
+    id: z.string().min(1),
+    content: z.string().min(1),
+    provider: z.string().nullable().optional(),
+    model: z.string().nullable().optional(),
+    generatedAt: z.string().nullable().optional(),
+  }),
+  serverTime: z.string(),
+});
+
 export const redisMatchEventSchema = z.union([
   redisBallBroadcastSchema,
   redisPredictionLockedSchema,
@@ -141,4 +158,5 @@ export const redisMatchEventSchema = z.union([
   redisLeaderboardUpdatedSchema,
   redisChatMessageSchema,
   redisChatDeletedSchema,
+  redisCommentaryGeneratedSchema,
 ]);
