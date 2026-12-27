@@ -3,8 +3,9 @@
 import type { LeaderboardEntry } from '@krikbuzz/shared';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
-import { AlertCircle, Loader2, Trophy } from 'lucide-react';
+import { AlertCircle, Trophy } from 'lucide-react';
 import { useState } from 'react';
+import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
 import { fetchGlobalLeaderboard, fetchMatchLeaderboard } from '@/services/leaderboard';
 import { useAuthStore } from '@/store/auth.store';
@@ -86,9 +87,13 @@ export function LeaderboardView() {
       </div>
 
       {isPending ? (
-        <div className="flex items-center justify-center py-16 text-sm text-text-secondary">
-          <Loader2 className="mr-2 h-4 w-4 animate-spin text-pitch" strokeWidth={2} />
-          Loading leaderboard...
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <Skeleton className="h-32" />
+            <Skeleton className="h-32" />
+            <Skeleton className="h-32" />
+          </div>
+          <Skeleton className="h-64 w-full" />
         </div>
       ) : isError ? (
         <div className="rounded-lg border border-red-500/40 bg-red-950/30 p-6 text-sm text-red-200">

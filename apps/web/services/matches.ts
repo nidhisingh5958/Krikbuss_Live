@@ -1,4 +1,10 @@
-import type { MatchBallsResponse, MatchDetail, MatchListResponse } from '@krikbuzz/shared';
+import type {
+  MatchBallsResponse,
+  MatchDetail,
+  MatchListResponse,
+  SimulationAction,
+  SimulationControlResponse,
+} from '@krikbuzz/shared';
 import { apiFetch } from './api-client';
 
 export function fetchMatches(): Promise<MatchListResponse> {
@@ -22,6 +28,19 @@ export function fetchMatchBalls(
     `/api/matches/${encodeURIComponent(matchId)}/balls?since=${since}&limit=${limit}`,
     {
       method: 'GET',
+    },
+  );
+}
+
+export function controlMatchSimulation(
+  matchId: string,
+  action: SimulationAction,
+): Promise<SimulationControlResponse> {
+  return apiFetch<SimulationControlResponse>(
+    `/api/matches/${encodeURIComponent(matchId)}/simulate`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ action }),
     },
   );
 }

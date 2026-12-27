@@ -8,19 +8,26 @@ import { ApiClientError } from '@/services/api-client';
 import { useAuthStore } from '@/store/auth.store';
 
 const SUGGESTED_QUESTIONS = [
-  'Who is batting right now?',
-  'What is the current run rate?',
-  'How many runs were scored in the last over?',
+  'Summarize the last over.',
   'Who scored the most runs?',
+  'What is the current run rate?',
+  'How many runs are needed to win?',
   'How many boundaries have been hit?',
 ];
+
+interface QaEntry {
+  id: string;
+  question: string;
+  answer: string;
+}
 
 export function AskMatchPanel({ matchId, cycleId }: { matchId: string; cycleId?: string }) {
   const user = useAuthStore((s) => s.user);
   const [question, setQuestion] = useState('');
-  const [answer, setAnswer] = useState<string | null>(null);
-  const [lastAsked, setLastAsked] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [history, setHistory] = useState<QaEntry[]>([]);
+  const [error, setError] = useState<{ kind: 'unavailable' | 'error'; message: string } | null>(
+    null,
+  );
   const [isLoading, setIsLoading] = useState(false);
 
   const submitQuestion = async (rawQuestion: string) => {
@@ -29,18 +36,25 @@ export function AskMatchPanel({ matchId, cycleId }: { matchId: string; cycleId?:
 
     setIsLoading(true);
     setError(null);
-    setLastAsked(trimmed);
-    setAnswer(null);
 
     try {
       const res = await askMatchApi(matchId, trimmed, cycleId);
-      setAnswer(res.answer);
+      setHistory((prev) => [
+        { id: `${Date.now()}-${prev.length}`, question: trimmed, answer: res.answer },
+        ...prev.slice(0, 4),
+      ]);
       setQuestion('');
     } catch (err) {
       if (err instanceof ApiClientError) {
-        setError(err.message);
+        setError({
+          kind: err.status === 503 ? 'unavailable' : 'error',
+          message: err.message,
+        });
       } else {
-        setError('Unable to reach the Ask the Match service right now.');
+        setError({
+          kind: 'error',
+          message: 'Unable to reach the Ask the Match service right now.',
+        });
       }
     } finally {
       setIsLoading(false);
@@ -54,14 +68,19 @@ export function AskMatchPanel({ matchId, cycleId }: { matchId: string; cycleId?:
 
   return (
     <div className="rounded-lg border border-border-subtle bg-surface">
-      <div className="flex items-center justify-between border-b border-border-subtle px-5 py-3.5">
-        <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-pitch" strokeWidth={1.75} />
-          <h2 className="text-sm font-semibold text-text-primary">Ask the Match</h2>
+      <div className="border-b border-border-subtle px-5 py-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-pitch" strokeWidth={1.75} />
+            <h2 className="text-sm font-semibold text-text-primary">Ask the Match</h2>
+          </div>
+          <span className="font-mono text-[10px] uppercase tracking-wider text-text-muted">
+            Grounded AI
+          </span>
         </div>
-        <span className="font-mono text-[10px] uppercase tracking-wider text-text-muted">
-          Grounded AI
-        </span>
+        <p className="mt-1 text-xs text-text-secondary">
+          Get answers based on what&apos;s happening in this match.
+        </p>
       </div>
 
       <div className="space-y-4 p-5">
@@ -128,19 +147,32 @@ export function AskMatchPanel({ matchId, cycleId }: { matchId: string; cycleId?:
         {error ? (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-md border border-red-500/40 bg-red-950/30 px-3.5 py-3 text-xs text-red-200"
+            className={
+              error.kind === 'unavailable'
+                ? 'flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-950/30 px-3.5 py-3 text-xs text-amber-100'
+                : 'flex items-start gap-2 rounded-md border border-red-500/40 bg-red-950/30 px-3.5 py-3 text-xs text-red-200'
+            }
           >
             <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-            <span>{error}</span>
+            <span>{error.message}</span>
           </div>
         ) : null}
 
-        {answer ? (
-          <div className="rounded-md border border-pitch/30 bg-pitch-soft/15 px-3.5 py-3 text-xs">
-            {lastAsked ? (
-              <p className="font-mono text-[10px] text-text-muted">Q: {lastAsked}</p>
-            ) : null}
-            <p className="mt-1.5 leading-relaxed text-text-primary">{answer}</p>
+        {history.length > 0 ? (
+          <div className="space-y-2.5">
+            {history.map((entry, idx) => (
+              <div
+                key={entry.id}
+                className={
+                  idx === 0
+                    ? 'rounded-md border border-pitch/35 bg-pitch-soft/15 px-3.5 py-3 text-xs'
+                    : 'rounded-md border border-border-subtle bg-canvas px-3.5 py-2.5 text-xs'
+                }
+              >
+                <p className="font-mono text-[10px] text-text-muted">Q: {entry.question}</p>
+                <p className="mt-1 leading-relaxed text-text-primary">{entry.answer}</p>
+              </div>
+            ))}
           </div>
         ) : null}
       </div>

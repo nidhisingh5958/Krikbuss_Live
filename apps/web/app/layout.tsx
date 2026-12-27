@@ -24,7 +24,7 @@ export const metadata: Metadata = {
     template: '%s · Krikbuzz Live',
   },
   description:
-    'Real-time cricket platform foundation built with Next.js, Express, Prisma, and Redis.',
+    'Live cricket scoreboards, real-time ball-by-ball replay, over predictions, fan chat, and grounded AI match insights.',
 };
 
 interface RootLayoutProps {
@@ -37,7 +37,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
       <body className="flex min-h-[100dvh] flex-col font-sans">
         <Providers>
           <SiteHeader />
-          <main className="flex-1">{children}</main>
+          <main className="flex-1 pb-20 md:pb-0">{children}</main>
           <SiteFooter />
         </Providers>
       </body>

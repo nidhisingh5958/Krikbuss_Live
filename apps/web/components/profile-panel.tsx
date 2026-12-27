@@ -1,12 +1,24 @@
 'use client';
 
 import { userProfileUpdateSchema, type User } from '@krikbuzz/shared';
+import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
-import { Check, Loader2, LogOut, ShieldCheck, UserCircle2 } from 'lucide-react';
+import {
+  Check,
+  Layers,
+  Loader2,
+  LogOut,
+  ShieldAlert,
+  ShieldCheck,
+  Trophy,
+  UserCircle2,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { ApiClientError } from '@/services/api-client';
+import { fetchGlobalLeaderboard } from '@/services/leaderboard';
+import { fetchMyPredictions } from '@/services/predictions';
 import { fetchMyProfile, updateMyProfile } from '@/services/users';
 import { useAuthStore } from '@/store/auth.store';
 
@@ -21,6 +33,23 @@ export function ProfilePanel() {
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  const statsQuery = useQuery({
+    queryKey: ['global-leaderboard', 'profile-summary', status],
+    queryFn: () => fetchGlobalLeaderboard({ limit: 50, offset: 0 }),
+    enabled: status === 'authenticated',
+    staleTime: 20_000,
+  });
+
+  const myPredsQuery = useQuery({
+    queryKey: ['my-predictions', 'demo', 'profile-recent', status],
+    queryFn: () => fetchMyPredictions('demo', { limit: 5, offset: 0 }),
+    enabled: status === 'authenticated',
+    staleTime: 15_000,
+  });
+
+  const myStanding = statsQuery.data?.currentUserEntry ?? null;
+  const recentPreds = myPredsQuery.data?.predictions ?? [];
 
   useEffect(() => {
     if (status === 'authenticated') {
@@ -233,6 +262,92 @@ export function ProfilePanel() {
             </button>
           </div>
         </form>
+      </div>
+
+      {/* Prediction Performance Summary */}
+      <div className="mt-6 rounded-lg border border-border-subtle bg-surface p-6 sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-4">
+          <div className="flex items-center gap-2">
+            <Trophy className="h-4 w-4 text-pitch" strokeWidth={1.75} />
+            <h2 className="text-base font-semibold text-text-primary">Prediction performance</h2>
+          </div>
+          <Link href="/predictions" className="text-xs font-medium text-pitch hover:underline">
+            View full history
+          </Link>
+        </div>
+
+        <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="rounded-md border border-border-subtle bg-canvas p-3.5">
+            <dt className="font-mono text-[10px] uppercase text-text-muted">Points</dt>
+            <dd className="mt-1 font-mono text-xl font-semibold tabular-nums text-pitch">
+              {myStanding?.totalPoints ?? 0}
+            </dd>
+          </div>
+          <div className="rounded-md border border-border-subtle bg-canvas p-3.5">
+            <dt className="font-mono text-[10px] uppercase text-text-muted">Global Rank</dt>
+            <dd className="mt-1 font-mono text-xl font-semibold tabular-nums text-text-primary">
+              {myStanding ? `#${myStanding.rank}` : '—'}
+            </dd>
+          </div>
+          <div className="rounded-md border border-border-subtle bg-canvas p-3.5">
+            <dt className="font-mono text-[10px] uppercase text-text-muted">Exact</dt>
+            <dd className="mt-1 font-mono text-xl font-semibold tabular-nums text-text-primary">
+              {myStanding?.exactPredictions ?? 0}
+            </dd>
+          </div>
+          <div className="rounded-md border border-border-subtle bg-canvas p-3.5">
+            <dt className="font-mono text-[10px] uppercase text-text-muted">Accuracy</dt>
+            <dd className="mt-1 font-mono text-xl font-semibold tabular-nums text-text-primary">
+              {myStanding ? `${myStanding.accuracy.toFixed(1)}%` : '0.0%'}
+            </dd>
+          </div>
+        </dl>
+
+        {recentPreds.length > 0 ? (
+          <div className="mt-5">
+            <p className="mb-2 font-mono text-[10px] uppercase tracking-wider text-text-muted">
+              Recent predictions
+            </p>
+            <ul className="divide-y divide-border-subtle/70 rounded-md border border-border-subtle bg-canvas">
+              {recentPreds.map((pred) => (
+                <li
+                  key={pred.id}
+                  className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
+                >
+                  <span className="font-mono text-text-secondary">
+                    Inn {pred.innings} &middot; Over {pred.over} &middot; Pick{' '}
+                    <strong className="text-text-primary">{pred.bucket}</strong>
+                  </span>
+                  <span className="font-mono tabular-nums text-text-muted">
+                    {pred.status === 'SCORED' ? `+${pred.points} pts` : pred.status}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          <div className="mt-5 flex items-center justify-between gap-3 rounded-md border border-border-subtle bg-canvas px-4 py-3 text-xs text-text-secondary">
+            <span className="flex items-center gap-2">
+              <Layers className="h-4 w-4 text-pitch" strokeWidth={1.75} />
+              No predictions submitted yet.
+            </span>
+            <Link href="/matches/demo" className="font-medium text-pitch hover:underline">
+              Predict live over
+            </Link>
+          </div>
+        )}
+
+        {profile.role === 'ADMIN' ? (
+          <div className="mt-5 border-t border-border-subtle pt-4">
+            <Link
+              href="/admin/moderation"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-pitch hover:underline"
+            >
+              <ShieldAlert className="h-3.5 w-3.5" strokeWidth={1.75} />
+              Open Admin Chat Moderation
+            </Link>
+          </div>
+        ) : null}
       </div>
     </motion.section>
   );
