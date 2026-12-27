@@ -12,6 +12,8 @@ Implemented phases:
 - **Part 6 (Fan Chat & AI Moderation):** Real-time moderated fan chat reusing `/ws` & Redis Pub/Sub, atomic Redis Lua rate limiting (`5 msgs / 10s / user`), deterministic safety pre-checks + Gemini/Groq/OpenRouter `ModerationProvider` abstraction (strict fail-closed HTTP `503`), soft deletion with WS `chat.deleted`, `/fan-zone` room, live chat panel on `/matches/[id]`, and admin-only `/admin/moderation` view.
 - **Part 7 (AI Commentary & Ask the Match):** Provider-independent Gemini/Groq/OpenRouter AI layer, transactional `Commentary` outbox (`PENDING` -> `GENERATED` | `FAILED`) + BullMQ Redis worker with idempotency, retries/backoff & outbox sweeper, post-commit WS `commentary.generated` events (separate from ball `seq`), commentary history/recovery REST APIs, grounded & rate-limited `POST /api/matches/:id/ask` with prompt-injection defense and zero fabricated fallbacks, optional async `InningsSummary`, live AI commentary in ball-by-ball timeline, and interactive `AskMatchPanel` on `/matches/[id]`.
 - **Part 8 (Complete Frontend & UI Polish):** Production-ready dark broadcast UI with reusable skeletons & `TeamCrest`, responsive mobile bottom navigation bar, live-API-connected Homepage (`/`), searchable/filterable `/matches` directory, upgraded Live Match Centre (Current Over visualization, tabbed Batting/Bowling scorecard, AI commentary pending/generated/failed states, admin-only simulator controls with confirmation, `aria-live` wicket/boundary announcements), enhanced `AskMatchPanel` with Q&A history, Profile prediction performance stats, reduced-motion & `:focus-visible` accessibility, and React Testing Library component tests.
+- **Part 9 (Testing, Load Testing, Security & Performance):** `RETIRED_HURT` scorecard fix, backpressured replay safety fix, N+1 `listMatches()` fix, bounded client commentary cache, property-based cricket invariants & concurrency race tests, GitHub Actions CI workflow, `pnpm audit`, and real 50/100-fan WS + REST load tests.
+- **Part 10 (Production Packaging, Monitoring & Release):** Multi-stage non-root Dockerfiles (`apps/api/Dockerfile`, `apps/web/Dockerfile`), `.dockerignore`, `docker-compose.prod.yml` with controlled one-shot `migrate` container, simulator telemetry on `GET /api/health/ready`, Next.js `icon.svg`/`not-found.tsx`/`error.tsx`/`robots.ts`/`sitemap.ts`/OG metadata, verified `pg_dump`/`pg_restore` backup test, and complete operational docs.
 
 ## Documentation
 
@@ -38,6 +40,17 @@ Implemented phases:
 - [docs/moderation-provider.md](docs/moderation-provider.md) — Gemini/Groq/OpenRouter configuration
 - [docs/chat-realtime.md](docs/chat-realtime.md) — chat WS events & history recovery
 - [docs/ai-features.md](docs/ai-features.md) — AI provider layer, commentary queue/worker, Ask the Match grounding & security
+- [docs/ENGINEERING_AUDIT.md](docs/ENGINEERING_AUDIT.md) — Part 9 correctness, concurrency & bug-fix audit
+- [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md) — security review & `pnpm audit` findings
+- [docs/LOAD_TEST_RESULTS.md](docs/LOAD_TEST_RESULTS.md) — real 50/100-fan WS & REST benchmark results
+- [docs/PERFORMANCE_REPORT.md](docs/PERFORMANCE_REPORT.md) — query, WS & Next.js bundle optimizations
+- [docs/SCALABILITY.md](docs/SCALABILITY.md) — 100,000-fan horizontal scaling assessment
+- [docs/PRODUCTION_READINESS.md](docs/PRODUCTION_READINESS.md) — release checklist & blockers
+- [docs/PRODUCTION_ARCHITECTURE.md](docs/PRODUCTION_ARCHITECTURE.md) — target production topology
+- [docs/ENVIRONMENT_VARIABLES.md](docs/ENVIRONMENT_VARIABLES.md) — full env spec & secret rotation
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Docker builds, CI/CD & rollback runbook
+- [docs/MONITORING_AND_ALERTING.md](docs/MONITORING_AND_ALERTING.md) — metrics & alert rules
+- [docs/DISASTER_RECOVERY.md](docs/DISASTER_RECOVERY.md) — backups, verified restore test & outage playbooks
 
 ## Quick Start
 

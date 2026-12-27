@@ -320,14 +320,24 @@ export function MatchScoreboard({ matchId }: { matchId: string }) {
       if (existing && existing.id === event.commentary.id && existing.status === 'GENERATED') {
         return prev;
       }
-      return {
+      const next = {
         ...prev,
         [event.ballId]: {
           id: event.commentary.id,
           content: event.commentary.content,
-          status: 'GENERATED',
+          status: 'GENERATED' as CommentaryStatus,
         },
       };
+      // Bound client memory during long-running live matches.
+      const keys = Object.keys(next);
+      if (keys.length > 150) {
+        const trimmed: typeof next = {};
+        for (const k of keys.slice(-150)) {
+          trimmed[k] = next[k]!;
+        }
+        return trimmed;
+      }
+      return next;
     });
   }, []);
 

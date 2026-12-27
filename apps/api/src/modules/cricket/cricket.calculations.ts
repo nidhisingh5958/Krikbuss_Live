@@ -178,9 +178,12 @@ export function computeInningsScorecard(input: ScorecardCalculationInput): Innin
     overTrack.runs += conceded;
     overBowlerRuns.set(overKey, overTrack);
 
-    // Wicket & fall-of-wicket tracking
+    // Wicket & fall-of-wicket tracking (RETIRED_HURT does NOT count as a team wicket).
     if (ball.isWicket) {
-      totalWickets += 1;
+      const countsAsWicket = ball.wicketType !== 'RETIRED_HURT';
+      if (countsAsWicket) {
+        totalWickets += 1;
+      }
       const outId = ball.dismissedPlayerId ?? ball.batterId;
       const outStat = batterStats.get(outId) ?? {
         runs: 0,
@@ -192,20 +195,22 @@ export function computeInningsScorecard(input: ScorecardCalculationInput): Innin
       };
       const bowlerName = bowlingMap.get(ball.bowlerId)?.name ?? 'Bowler';
       const fielderName = ball.fielderId ? (bowlingMap.get(ball.fielderId)?.name ?? null) : null;
-      if (ball.wicketType !== 'RETIRED_HURT') {
+      if (countsAsWicket) {
         outStat.isOut = true;
       }
       outStat.dismissalText = formatDismissalText(ball.wicketType, bowlerName, fielderName);
       batterStats.set(outId, outStat);
 
-      fallOfWickets.push({
-        wicketNumber: totalWickets,
-        score: totalRuns,
-        overs: formatOvers(legalBalls),
-        playerId: outId,
-        playerName: battingMap.get(outId)?.name ?? 'Batter',
-        seq: ball.seq,
-      });
+      if (countsAsWicket) {
+        fallOfWickets.push({
+          wicketNumber: totalWickets,
+          score: totalRuns,
+          overs: formatOvers(legalBalls),
+          playerId: outId,
+          playerName: battingMap.get(outId)?.name ?? 'Batter',
+          seq: ball.seq,
+        });
+      }
     }
   }
 

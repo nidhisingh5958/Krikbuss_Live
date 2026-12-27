@@ -1,0 +1,17 @@
+node_modules
+.next
+dist
+.git
+.github
+.env
+.env.*
+!.env.example
+coverage
+*.log
+tmp
+.DS_Store
+docs
+apps/api/src/__tests__
+apps/web/components/__tests__
+apps/web/lib/__tests__
+packages/shared/src/__tests__

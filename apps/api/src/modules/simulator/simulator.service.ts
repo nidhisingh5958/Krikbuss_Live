@@ -13,6 +13,9 @@ export class SimulatorService {
   private readonly ownerId = `${os.hostname()}-${process.pid}-${crypto.randomUUID().slice(0, 8)}`;
   private readonly schedulers = new Map<string, SimulatorScheduler>();
   private readonly heldLocks = new Set<string>();
+  private ballsGenerated = 0;
+  private generationFailures = 0;
+  private lastBallAt: string | null = null;
 
   /**
    * Acquires or renews a DB-backed distributed lease lock so only ONE simulator
@@ -114,28 +117,35 @@ export class SimulatorService {
         return;
       }
 
-      const result = await executeSimulationStep({
-        matchId,
-        profile,
-        autoCycleOnComplete: matchId === 'demo',
-      });
+      try {
+        const result = await executeSimulationStep({
+          matchId,
+          profile,
+          autoCycleOnComplete: matchId === 'demo',
+        });
 
-      if (result.transitioned) {
-        logger.info(
-          { matchId, cycleNumber: result.cycleNumber, transition: result.transitioned },
-          'Demo simulator lifecycle transition',
-        );
-      } else if (result.outcome) {
-        logger.debug(
-          {
-            matchId,
-            cycleNumber: result.cycleNumber,
-            seq: result.seq,
-            overs: result.outcome.scorecard.overs,
-            score: `${result.outcome.scorecard.totalRuns}/${result.outcome.scorecard.totalWickets}`,
-          },
-          'Simulated ball committed',
-        );
+        if (result.transitioned) {
+          logger.info(
+            { matchId, cycleNumber: result.cycleNumber, transition: result.transitioned },
+            'Demo simulator lifecycle transition',
+          );
+        } else if (result.outcome) {
+          this.ballsGenerated += 1;
+          this.lastBallAt = new Date().toISOString();
+          logger.debug(
+            {
+              matchId,
+              cycleNumber: result.cycleNumber,
+              seq: result.seq,
+              overs: result.outcome.scorecard.overs,
+              score: `${result.outcome.scorecard.totalRuns}/${result.outcome.scorecard.totalWickets}`,
+            },
+            'Simulated ball committed',
+          );
+        }
+      } catch (error) {
+        this.generationFailures += 1;
+        throw error;
       }
     });
 
@@ -165,6 +175,17 @@ export class SimulatorService {
 
   public isRunning(matchId: string): boolean {
     return Boolean(this.schedulers.get(matchId)?.isRunning());
+  }
+
+  public getHealthMetrics(matchId = 'demo') {
+    return {
+      matchId,
+      running: this.isRunning(matchId),
+      hasLock: this.heldLocks.has(matchId),
+      ballsGenerated: this.ballsGenerated,
+      generationFailures: this.generationFailures,
+      lastBallAt: this.lastBallAt,
+    };
   }
 
   public getStatus(

@@ -91,6 +91,7 @@ export async function recordBall(
 }
 
 export async function listMatches(): Promise<MatchListResponse> {
+  // Single query avoids N+1 round-trips across matches, active cycles, and innings.
   const matches = await prisma.match.findMany({
     include: {
       teamA: true,
@@ -98,6 +99,12 @@ export async function listMatches(): Promise<MatchListResponse> {
       cycles: {
         orderBy: { cycleNumber: 'desc' },
         take: 1,
+        include: {
+          innings: {
+            include: { battingTeam: true },
+            orderBy: { inningsNumber: 'asc' },
+          },
+        },
       },
     },
     orderBy: [{ status: 'asc' }, { updatedAt: 'desc' }],
@@ -106,24 +113,8 @@ export async function listMatches(): Promise<MatchListResponse> {
   const items: MatchListItem[] = [];
 
   for (const match of matches) {
-    const activeCycle =
-      match.cycles.find((c) => c.cycleNumber === match.activeCycleNumber) ??
-      (await prisma.matchCycle.findUnique({
-        where: {
-          matchId_cycleNumber: {
-            matchId: match.id,
-            cycleNumber: match.activeCycleNumber,
-          },
-        },
-      }));
-
-    const inningsRows = activeCycle
-      ? await prisma.innings.findMany({
-          where: { cycleId: activeCycle.id },
-          include: { battingTeam: true },
-          orderBy: { inningsNumber: 'asc' },
-        })
-      : [];
+    const activeCycle = match.cycles.find((c) => c.cycleNumber === match.activeCycleNumber) ?? null;
+    const inningsRows = activeCycle?.innings ?? [];
 
     const currentInningsRow =
       inningsRows.find((i) => i.inningsNumber === match.currentInnings) ??

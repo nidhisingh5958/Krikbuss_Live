@@ -125,7 +125,8 @@ export async function runReplayAndTransitionToLive(params: {
         replayedCount += 1;
         wsMetrics.eventsDelivered += 1;
       } else {
-        break;
+        // Do NOT falsely transition to live or emit replay.complete when backpressure aborted replay.
+        return;
       }
     }
   }

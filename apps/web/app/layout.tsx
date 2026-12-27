@@ -25,6 +25,19 @@ export const metadata: Metadata = {
   },
   description:
     'Live cricket scoreboards, real-time ball-by-ball replay, over predictions, fan chat, and grounded AI match insights.',
+  openGraph: {
+    title: 'Krikbuzz Live',
+    description:
+      'Every ball. Every moment. Every insight. Follow cricket live with replay-safe scoreboards, predictions, and grounded AI commentary.',
+    type: 'website',
+    siteName: 'Krikbuzz Live',
+  },
+  twitter: {
+    card: 'summary',
+    title: 'Krikbuzz Live',
+    description:
+      'Live cricket scoreboards, predictions, fan chat, and grounded AI match commentary.',
+  },
 };
 
 interface RootLayoutProps {

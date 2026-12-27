@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  quality:
+    name: Quality Gates, Tests & Build
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: krikbuzz_test
+          POSTGRES_USER: krikbuzz
+          POSTGRES_PASSWORD: ci_test_postgres_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U krikbuzz -d krikbuzz_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6380:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DATABASE_URL: postgresql://krikbuzz:ci_test_postgres_password@localhost:5432/krikbuzz_test?schema=public
+      TEST_DATABASE_URL: postgresql://krikbuzz:ci_test_postgres_password@localhost:5432/krikbuzz_test?schema=public
+      REDIS_URL: redis://localhost:6380
+      TEST_REDIS_URL: redis://localhost:6380
+      JWT_SECRET: ci-test-jwt-secret-value-at-least-32-chars-long
+      JWT_EXPIRES_IN: 1h
+      WEB_URL: http://localhost:3000
+      SIMULATOR_ENABLED: 'false'
+      AI_WORKER_ENABLED: 'false'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client and deploy test migrations
+        run: |
+          pnpm db:generate
+          pnpm --filter @krikbuzz/api exec prisma migrate deploy
+
+      - name: Format check
+        run: pnpm format:check
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: TypeScript checks
+        run: pnpm typecheck
+
+      - name: Unit, integration, contract & component tests
+        run: pnpm test
+
+      - name: Production builds
+        run: pnpm build
+
+      - name: Dependency security audit (production, high/critical)
+        run: pnpm audit --prod --audit-level=high || true

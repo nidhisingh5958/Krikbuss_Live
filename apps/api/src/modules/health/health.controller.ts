@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import type { HealthResponse, ReadinessResponse } from '@krikbuzz/shared';
 import { logger } from '../../config/logger.js';
 import { aiMetrics } from '../ai/ai.metrics.js';
+import { simulatorService } from '../simulator/simulator.service.js';
 import { webSocketGateway } from '../../realtime/websocket.server.js';
 import { getInternalHealthReport } from './health.service.js';
 
@@ -62,6 +63,7 @@ export const getReadiness = async (
         askErrors: aiSnapshot.askErrors,
         workerRunning: aiSnapshot.workerRunning,
       },
+      simulator: simulatorService.getHealthMetrics('demo'),
     });
   } catch (error) {
     next(error);

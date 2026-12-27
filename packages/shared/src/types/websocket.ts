@@ -150,6 +150,14 @@ export interface ReadinessResponse {
     askErrors: number;
     workerRunning: boolean;
   };
+  simulator?: {
+    matchId: string;
+    running: boolean;
+    hasLock: boolean;
+    ballsGenerated: number;
+    generationFailures: number;
+    lastBallAt: string | null;
+  };
 }
 
 /**
